@@ -195,7 +195,7 @@ object Protocol {
                     if (address.isBlank()) null else adapter(address,e.string("address_type")), requireNotNull(e.bool("busy")),
                     e.long("generation").also { require(it in 0..Int.MAX_VALUE.toLong()) },
                     e.long("completed").also { require(it in 0..Int.MAX_VALUE.toLong()) },
-                    e.long("operation").also { require(it in 0..4) }.toInt(), e.long("result").also { require(it in 0..12) }.toInt(), found)
+                    e.long("operation").also { require(it in 0..5) { "Unsupported ELM operation: $it" } }.toInt(), e.long("result").also { require(it in 0..12) }.toInt(), found)
             }
             val obd = root.obj("obd")?.let { o ->
                 require(o.long("pages") == ObdFields.PAGES.toLong())

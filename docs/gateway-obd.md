@@ -23,11 +23,7 @@ flowchart LR
 The app configures the gateway over Bluetooth or Wi-Fi/UDP. GW performs the adapter
 scan and adapter communication, and returns cached vehicle readings to the app.
 
-Disconnect other OBD applications before use. After an explicit or automatic
-vehicle refresh, the gateway briefly connects to the saved adapter, samples its
-HSCAN messages and disconnects from the adapter. The phone's BLE connection
-remains available. Opening this screen or Vehicle details
-only reads cached data; it does not wake the vehicle or start a snapshot.
+Disconnect other OBD applications before use. While the app or Android Auto is active, GW retains the adapter connection and repeats passive sampling. Otherwise, a vehicle refresh requests one round and releases ELM. The phone BLE link remains available. Opening the app sends no vehicle wake or UDS query. See [Dashboard and live sessions](dashboard.md).
 
 ## Supported adapters
 
@@ -65,6 +61,7 @@ The gateway advertises `elm327` and `obd` in `info.fields`.
 | `elm327.get` | `{}` | Compact `elm327` configuration, scan state and results |
 | `elm327.scan` | `generation` from the last get | Updated `elm327`; scan completes asynchronously |
 | `elm327.set` | `rev`, `address`, `address_type` (`public`/`random`) | Saved `elm327` configuration |
+| `obd.session` | `session`, increasing `sequence`, `active` | 30-second app/AA lease; renew every five seconds |
 | `obd.get` | `page`: 0–4 | `obd: {page, pages:5, readings:{...}}` |
 
 Mutations require the current gateway/boot identities. Scan uses compare-and-start
@@ -87,7 +84,7 @@ Android phone and gateway on **2026-11-13**. Selection was revised on
 **2026-11-14**: Wi-Fi/UDP has priority, with Bluetooth used only when GW is
 unreachable over the local network. All existing polling
 and operations preserve JSON request/correlation identity on a transport switch.
-The general UDS service and dashboard integration remain planned.
+Dashboard display and passive live sessions are implemented for testing; the general UDS service remains planned.
 
 Turn on the phone's Bluetooth. In **Settings / Connection**, select **Local
 gateway**, tap **Allow Bluetooth & local network** and grant the requested
@@ -129,9 +126,7 @@ app. The existing Android Dash direct-to-ELM connection is not required for this
 design.
 
 GW must serialize diagnostic requests and its passive snapshots, retaining one
-owner of the ELM interpreter. A bounded dashboard session will release adapter
-ownership on disconnect or inactivity. The phone connection alone remains
-passive, with existing explicit vehicle refresh/wake behavior preserved.
+owner of the ELM interpreter. A 30-second app/AA lease releases adapter ownership on disconnect or inactivity. The phone session starts passive sampling, with explicit vehicle refresh/wake behavior preserved.
 Framing, notifications and transport selection are implemented. Pairing/bonding
 and the general UDS API remain future work. An ELM snapshot releases only the
 adapter connection, preserving the phone's shared BLE host and link.

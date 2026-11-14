@@ -95,3 +95,41 @@ The English Play release-note text is in
 [releases/0.3.0/en-US.txt](releases/0.3.0/en-US.txt). The Play Console app entry,
 Play App Signing, store listing, privacy/data declarations and chosen test or
 production track still need to be completed before distribution.
+
+
+## Private Android Auto test channel and local development
+
+The local **debug** build now uses package `cz.ecmpilot.debug`, label
+**eCMPilot Dev** and the existing debug key. It installs alongside the Play app;
+its settings and runtime permissions are separate.
+
+The **carTest** variant includes the private AA dashboard, retains Play package
+`cz.ecmpilot` and uses the existing upload key. Its first test bundle uses version
+code **4**, following public release code 3. The current bundle is code **5**,
+version name **0.3.0-aa-test**, and fixes reconnects caused by live OBD status.
+Build it with:
+
+```powershell
+.\dev.ps1 carTest -Offline
+```
+
+Upload `app/build/outputs/bundle/carTest/app-carTest.aab` through Play Console
+Internal App Sharing or an internal test track, then install using the generated
+Play link. Increment the carTest version code before later internal-track uploads. All
+tracks share the package version-code history; the next public release must
+also use a fresh code above any already uploaded test version.
+Do not create a new Play package or upload key.
+[English test release notes](releases/0.3.0-aa-test/en-US.txt) are ready to paste
+into Play Console. The existing release variant
+remains phone-only; this private NavigationTemplate experiment does not establish
+eligibility for public AA distribution.
+
+For Car App Library applications the AA unknown-source option does not replace
+trusted-source installation; see [official AA test instructions](https://developer.android.com/training/cars/testing#test-in-real-vehicles).
+The separately signed `app-carTest.apk` is useful for artifact verification, but
+it cannot necessarily replace a Play-signed installation via USB.
+
+If an old USB debug install still occupies `cz.ecmpilot`, remove it once before
+installing the Play version. Note its settings first: uninstalling removes local
+app data. The helpers do not uninstall or erase anything. New local installs use
+`cz.ecmpilot.debug/cz.ecmpilot.MainActivity` and do not conflict with Play.

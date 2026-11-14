@@ -8,3 +8,9 @@ eCMPilot's original code is BSD-2-Clause. Third-party components keep their own 
 - Kotlin and kotlinx.coroutines: JetBrains contributors, Apache-2.0.
 
 The [Apache-2.0 license text](Apache-2.0.txt) is included. Build-time JUnit is EPL-1.0; its dependency is not packaged into the application. Android platform components are supplied by the operating system.
+
+## Android Dash dashboard
+
+Dashboard layout, Canvas painter and AA Surface handling are adapted from the
+Android Dash project, Copyright (c) 2026 Android Dash contributors, BSD-3-Clause.
+See [the retained license](android-dash-LICENSE).

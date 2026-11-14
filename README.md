@@ -34,6 +34,7 @@ See the **[full screenshot gallery](docs/screenshots/README.md)** for charging, 
 - **Trips & consumption:** Trip 1/2, electric consumption and six vehicle history slots. History slot duration/order is still under investigation.
 - **Vehicle details:** INFO CAN measurements, 27 HSCAN/OBD readings grouped by battery, powertrain and heating/cooling, and connection diagnostics.
 - **Gateway settings:** automatic vehicle refresh intervals and a minimum 12 V SOC, followed by automatic deep sleep and Charge limit. These features run on the gateway even when the phone app is closed.
+- **Dashboard:** two configurable pages of up to eight INFO/OBD values, with a shared phone/Android Auto renderer. AA is available in private test builds; [setup and limits](docs/dashboard.md).
 - **Gateway → OBD adapter:** scan for compatible BLE ELM327 adapters and save one on the gateway. [Adapter support and HSCAN observations](docs/gateway-obd.md).
 
 The gateway advertises its available fields and operations; unsupported functions stay unavailable. Reported preconditioning status is vehicle feedback, not independent measurement of heat or airflow. Some body/trip mappings and program writes still need further vehicle validation.
@@ -63,13 +64,11 @@ flowchart TB
 - **Gateway to car:** GW is wired to INFO CAN for the main vehicle status and
   charging/preconditioning controls. These functions do not require an ELM adapter.
 - **Optional ELM adapter:** a compatible BLE ELM327 plugs into the car's OBD socket.
-  Select it once in **Gateway / OBD adapter**. After a vehicle refresh, GW briefly
-  connects to ELM to collect extra battery and heating/cooling readings, then
-  disconnects from the adapter while keeping the phone's connection available. The extra readings appear on Home and in **Vehicle details**.
+  Select it once in **Gateway / OBD adapter**. While the app or Android Auto is active, GW keeps ELM connected and repeatedly collects passive battery and heating/cooling readings. Otherwise, a vehicle refresh requests one sample round and releases ELM. Readings appear on Home, in **Vehicle details** and on the dashboard.
 
 The gateway stores the last readings and their ages. The phone displays those
 readings through either connection; changing the connection does not make old
-vehicle data fresh. Connecting to GW alone does not start an ELM snapshot.
+vehicle data fresh. An active app/AA session starts passive ELM sampling without waking the car.
 
 Home Assistant is optional: GW can publish readings to it over Wi-Fi/MQTT. The
 phone needs no MQTT broker or manufacturer's cloud. GW's web page and firmware
@@ -80,7 +79,7 @@ Automatic phone-to-GW Bluetooth discovery and connection were confirmed on
 **2026-11-13** with a physical phone and gateway. See
 [connection and adapter setup](docs/gateway-obd.md) for supported adapters and
 remaining validation checks.
-Dashboard integration and general UDS diagnostic services remain planned.
+Dashboard display and live OBD sessions are implemented for testing; general UDS diagnostic services remain planned. See [Dashboard](docs/dashboard.md).
 
 Opening the app, reconnecting and reading cached data **do not wake the car**. **Refresh** explicitly runs a vehicle wake/read sequence; an enabled automatic refresh does the same on a gateway-owned schedule. A refresh can also activate charging, as observed on the test vehicle.
 
@@ -135,6 +134,8 @@ From the repository root on Windows:
 .\dev.ps1 install -Device YOUR_DEVICE_SERIAL
 ```
 
+Local debug installs are named **eCMPilot Dev** (`cz.ecmpilot.debug`) and can coexist with the Play app (`cz.ecmpilot`). For the private AA Play test bundle, use `dev.ps1 carTest -Offline`; see [AA build channels](docs/dashboard.md).
+
 The helper finds Android Studio's JBR and the per-user Android SDK. Override `JAVA_HOME` / `ANDROID_HOME` when needed. `build` produces `app/build/outputs/apk/debug/app-debug.apk`; `check` runs JVM tests and lint. `-Offline` uses cached dependencies.
 
 On other systems, configure Java/Android SDK and use the wrapper:
@@ -157,6 +158,7 @@ version control.
 | --- | --- |
 | [Screenshots](docs/screenshots/README.md) | Real-phone live and demo gallery; reproducible capture procedure |
 | [Screen/data guide](docs/home-screens.md) | Vehicle screens, data availability and freshness |
+| [Dashboard / Android Auto](docs/dashboard.md) | Two display pages, live data sessions and private AA test builds |
 | [Connections and OBD adapter](docs/gateway-obd.md) | Phone/GW/ELM roles, Bluetooth setup and extra HSCAN readings |
 | [Vehicle refresh](docs/vehicle-refresh.md) | Passive connection versus explicit vehicle action |
 | [Automatic refresh](docs/auto-refresh.md) | Gateway timer configuration and Charge limit |

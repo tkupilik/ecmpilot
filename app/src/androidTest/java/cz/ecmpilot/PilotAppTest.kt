@@ -80,7 +80,7 @@ class PilotAppTest {
         val arguments = InstrumentationRegistry.getArguments()
         if (arguments.getString("udpHost") == null) return // opt-in integration test against the explicitly started simulator
         if (Build.VERSION.SDK_INT >= 37) {
-            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission("cz.ecmpilot", "android.permission.ACCESS_LOCAL_NETWORK")
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ui.activity.packageName, "android.permission.ACCESS_LOCAL_NETWORK")
             ui.runOnUiThread { repository.setPermission(true) }
         }
         ui.onNodeWithContentDescription("Settings").performClick()
@@ -106,12 +106,12 @@ class PilotAppTest {
         ui.onAllNodesWithText("Open").assertCountEquals(3)
         screen("doors-open")
         ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithTag("menu-trips").performScrollTo().performClick()
+        ui.homeMenu("menu-trips").performClick()
         ui.onNodeWithText("Trip 1").assertExists()
         ui.onNodeWithText("21.5 kWh/100 km").assertExists()
         screen("trips")
         ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithTag("menu-details").performScrollTo().performClick()
+        ui.homeMenu("menu-details").performClick()
         ui.onNodeWithText("HV battery voltage").assertDoesNotExist()
         ui.onNodeWithText("12 V battery voltage").assertExists()
         org.junit.Assert.assertNull(repository.state.value.command)

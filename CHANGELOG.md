@@ -4,6 +4,19 @@ Notable changes to eCMPilot will be documented here.
 
 ## [Unreleased]
 
+- Accept live OBD sampling operation 5 in gateway status replies. Previously,
+  receiving it caused the app to reject valid data and repeatedly reconnect
+  Bluetooth. Include the request operation in Bluetooth response parsing errors.
+  Prepare private AA Play bundle version code 5 as an update to code 4.
+
+- Split the growing polling coroutine into connection/session steps after native ART failures observed on Android 16. Keep settings, observation polling and adapter-session handling in separate methods. Clip the phone dashboard preview to its own bounds.
+
+- Separate USB/debug installs as eCMPilot Dev (`cz.ecmpilot.debug`) from the Play package (`cz.ecmpilot`). Keep the private AA carTest bundle on the existing Play package/upload key with version code 4; add a signed carTest build helper and update instrumentation/install commands.
+
+- Add app/Android Auto OBD leases: five-second renewals, 30-second expiry, retained ELM initialization and live passive HSCAN sampling. Preserve one-shot refresh sampling without a session.
+- Prepare a fixed four-slot diagnostic queue with deduplication and acknowledged results; no general UDS wire service or automatic UDS reads yet.
+- Add Dashboard configuration, two pages of eight INFO/OBD values, shared preview/car rendering and private debug/carTest AA integration. Keep the public release phone-only and retain Android Dash BSD-3-Clause attribution.
+
 - Prefer Wi-Fi/UDP and start BLE discovery only when the gateway is unreachable
   over the network. While using BLE, probe UDP in parallel every five seconds and
   return automatically, releasing BLE at a request boundary. Preserve the original

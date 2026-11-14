@@ -25,7 +25,7 @@ class AutoRefreshUiTest {
             ui.onNodeWithTag("settings").performScrollTo().performClick()
             ui.onNodeWithTag("auto-refresh-enabled").assertDoesNotExist()
             ui.onNodeWithText("Close").performScrollTo().performClick()
-            ui.onNodeWithTag("menu-gateway").performScrollTo().performClick()
+            ui.homeMenu("menu-gateway").performClick()
             ui.onNodeWithTag("charge-limit-enabled").performScrollTo().assertIsNotEnabled()
             ui.onNodeWithTag("auto-refresh-standby").performScrollTo().performTextReplacement("15")
             ui.onNodeWithTag("auto-refresh-charging").performScrollTo().performTextReplacement("2")
@@ -64,7 +64,7 @@ class AutoRefreshUiTest {
             ui.onNodeWithTag("charge-limit-slider").assertIsEnabled()
             assertNull(repository.state.value.command)
             ui.onNodeWithText("Close").performScrollTo().performClick()
-            ui.onNodeWithTag("menu-gateway").performScrollTo().performClick()
+            ui.homeMenu("menu-gateway").performClick()
             ui.onNodeWithTag("auto-refresh-enabled").performScrollTo().performClick()
             ui.onNodeWithTag("auto-refresh-apply").performScrollTo().performClick()
             ui.waitUntil(15000) { repository.state.value.autoRefresh?.settings?.enabled == false && !repository.state.value.autoRefreshSaving }

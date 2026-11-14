@@ -16,7 +16,7 @@ class LowPowerUiTest {
         try {
             ui.runOnUiThread {repository.saveSettings(Settings(scene=DemoScene.CHARGING))}
             ui.waitUntil(15000){repository.state.value.connected && repository.state.value.lowPower!=null}
-            ui.onNodeWithTag("menu-gateway").performScrollTo().performClick()
+            ui.homeMenu("menu-gateway").performClick()
             ui.onNodeWithTag("gateway-low-power-tab").assertDoesNotExist()
             ui.onNodeWithTag("charge-limit-enabled").performScrollTo().assertExists()
             ui.onNodeWithTag("low-power-enabled").performScrollTo().assertIsOn()

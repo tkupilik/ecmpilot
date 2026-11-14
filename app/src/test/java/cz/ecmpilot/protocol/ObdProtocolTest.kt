@@ -77,4 +77,26 @@ class ObdProtocolTest {
             add("scan",JsonArray().apply {add(JsonArray().apply {add("00:10:CC:4F:36:03"); add(2); add(-60)})})
         })
     }
+
+    private fun liveStatus(operation: Int = 5) = JsonObject().apply {
+        addProperty("address", "00:10:CC:4F:36:03"); addProperty("address_type", "public")
+        addProperty("rev", 1); addProperty("busy", true); addProperty("generation", 3)
+        addProperty("completed", 2); addProperty("operation", operation); addProperty("result", 1)
+        add("scan", JsonArray())
+    }
+    @Test fun liveObdStatusDoesNotBreakGatewayPolling() {
+        val tracker = StatusTracker()
+        val live = packet("elm327", liveStatus())
+        assertTrue(tracker.accept(live))
+        assertEquals(5, tracker.elm!!.operation)
+        assertTrue(tracker.elm!!.busy)
+        assertFalse(tracker.elm!!.scanning)
+        assertEquals("00:10:CC:4F:36:03", tracker.elm!!.adapter!!.address)
+        assertTrue(tracker.accept(packet("obd", page(0), seq = 2)))
+        assertEquals(6, tracker.obd.size)
+        assertEquals(5, tracker.elm!!.operation)
+    }
+    @Test(expected=ProtocolException::class) fun unknownElmOperationIsRejected() {
+        packet("elm327", liveStatus(operation = 6))
+    }
 }

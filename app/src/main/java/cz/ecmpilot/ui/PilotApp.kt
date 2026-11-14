@@ -43,7 +43,7 @@ import kotlinx.coroutines.delay
 private val Amber = Color(0xFF9A4D0B)
 private val Green = Color(0xFF32724B)
 private val shape = RoundedCornerShape(22.dp)
-private enum class Sheet { CLIMATE, CHARGING, CONNECTION, DETAILS, BODY, TRIPS, GATEWAY }
+private enum class Sheet { CLIMATE, CHARGING, CONNECTION, DETAILS, BODY, TRIPS, GATEWAY, DASHBOARD }
 
 @Composable
 fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
@@ -75,7 +75,7 @@ fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
                 Home(state, Modifier.widthIn(max = 600.dp).fillMaxWidth(), onSettings = { sheet = Sheet.CONNECTION }, onDetails = { sheet = Sheet.DETAILS },
                     onClimate = { sheet = Sheet.CLIMATE }, onBody = { sheet = Sheet.BODY }, onTrips = { sheet = Sheet.TRIPS },
-                    onCharge = { sheet = Sheet.CHARGING }, onRefresh = repository::refresh, onGateway = { sheet = Sheet.GATEWAY })
+                    onCharge = { sheet = Sheet.CHARGING }, onRefresh = repository::refresh, onGateway = { sheet = Sheet.GATEWAY }, onDashboard = { sheet = Sheet.DASHBOARD })
             }
         }
         when (sheet) {
@@ -88,6 +88,9 @@ fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
                 onObdScan = repository::scanObdAdapters, onObdSave = repository::saveObdAdapter)
             Sheet.DETAILS -> DetailsSheet(state, repository::diagnosticText, onClose = { sheet = null })
             Sheet.BODY -> SheetFrame("Doors & locks", onClose = { sheet = null }) { BodyContent(state) }
+            Sheet.DASHBOARD -> SheetFrame("Dashboard", onClose = { sheet = null }) {
+                DashboardContent(state,(androidx.compose.ui.platform.LocalContext.current.applicationContext as cz.ecmpilot.PilotApplication).dashboard)
+            }
             Sheet.TRIPS -> SheetFrame("Trips & consumption", onClose = { sheet = null }) { TripsContent(state) }
             null -> Unit
         }
@@ -102,7 +105,7 @@ fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
 }
 
 @Composable
-private fun Home(s: PilotState, modifier: Modifier, onSettings: () -> Unit, onDetails: () -> Unit, onClimate: () -> Unit, onBody: () -> Unit, onTrips: () -> Unit, onCharge: () -> Unit, onRefresh: () -> Unit, onGateway: () -> Unit) {
+private fun Home(s: PilotState, modifier: Modifier, onSettings: () -> Unit, onDetails: () -> Unit, onClimate: () -> Unit, onBody: () -> Unit, onTrips: () -> Unit, onCharge: () -> Unit, onRefresh: () -> Unit, onGateway: () -> Unit, onDashboard: () -> Unit) {
     val v = s.vehicle
     val climateOn = v?.climate?.state == "on"
     val climateSupported = s.info?.climate(!climateOn) == true
@@ -150,6 +153,7 @@ private fun Home(s: PilotState, modifier: Modifier, onSettings: () -> Unit, onDe
             if (s.info?.testMode == true) SecondaryText("Varstore test data · No CAN or vehicle commands")
         }
         item { VehicleOverview(s, onClimate, onCharge, onBody) }
+        item { HomeMenuRow("Dashboard", "Android Auto display & values", onDashboard, "menu-dashboard") }
         item { HomeMenuRow("Trips & consumption", "Trip 1 · Trip 2 · Consumption history", onTrips, "menu-trips") }
         item { HomeMenuRow("Vehicle details", v?.reading("odometer_km")?.value?.let { "${String.format(Locale.UK, "%,.0f", it)} km" } ?: "Vehicle readings & diagnostics", onDetails, "menu-details") }
         item { HomeMenuRow("Gateway", "Refresh, sleep & OBD adapter", onGateway, "menu-gateway") }

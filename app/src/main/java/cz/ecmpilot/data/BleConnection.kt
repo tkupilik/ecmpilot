@@ -100,7 +100,8 @@ internal class BleConnection private constructor(private val clock: () -> Long) 
                 }
                 while (!response.complete) { ingest(events.receive()) }
                 val received = clock()
-                val status = Protocol.parse(response.message(), received, received - start)
+                val status = try { Protocol.parse(response.message(), received, received - start) }
+                catch (error: ProtocolException) { throw ProtocolException("${request.json.get("op").asString}: ${error.message}") }
                 if (status.replyTo != request.id || request.correlation != null && status.correlationId != request.correlation?.id)
                     throw ProtocolException("Bluetooth reply does not match request")
                 request.json.get("gw")?.takeUnless { it.isJsonNull }?.asString?.let {

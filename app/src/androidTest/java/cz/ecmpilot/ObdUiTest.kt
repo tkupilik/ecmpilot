@@ -31,7 +31,7 @@ class ObdUiTest {
             ui.waitUntil(25000) { repository.state.value.elm != null && repository.state.value.obd.size == 27 }
             ui.onNodeWithTag("home-battery-temperature").performScrollTo().assertTextEquals("Battery temperature · 9.0 °C")
             screen("obd-home-demo")
-            ui.onNodeWithTag("menu-gateway").performScrollTo().performClick()
+            ui.homeMenu("menu-gateway").performClick()
             ui.onNodeWithTag("obd-scan").performScrollTo().assertIsEnabled().performClick()
             ui.waitUntil(15000) { repository.state.value.elm?.let { it.operation == 1 && !it.busy && it.result == 2 } == true }
             ui.onNodeWithTag("obd-adapter-00:10:CC:4F:36:03").performScrollTo().performClick()
@@ -44,7 +44,7 @@ class ObdUiTest {
             assertNull(repository.state.value.command)
             assertEquals(false,repository.state.value.vehicle!!.awake)
             ui.onNodeWithText("Close").performScrollTo().performClick()
-            ui.onNodeWithTag("menu-details").performScrollTo().performClick()
+            ui.homeMenu("menu-details").performClick()
             ui.onNodeWithText("HSCAN / OBD").performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("Candidate readings").assertDoesNotExist()
             ui.onNode(hasText("8.0 °C") and hasAnyAncestor(hasTestTag("obd-value-battery_min_c"))).performScrollTo().assertIsDisplayed()

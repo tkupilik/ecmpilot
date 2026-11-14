@@ -32,21 +32,42 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "eCMPilot Dev")
+        }
         getByName("release") {
             isDebuggable = false
             if (releaseSigningFile.isFile) signingConfig = signingConfigs.getByName("upload")
         }
     }
-    buildFeatures { compose = true; buildConfig = true }
+    buildTypes.create("carTest") {
+        initWith(buildTypes.getByName("release"))
+        isDebuggable = false
+        versionNameSuffix = "-aa-test"
+        matchingFallbacks += "release"
+    }
+    sourceSets.getByName("carTest") {
+        kotlin.directories += "src/debug/java"
+        res.srcDir("src/debug/res")
+    }
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "signReleaseBundle", "bundleRelease", "assembleRelease") }.configureEach {
+// Keep the existing Play package/signing lineage. This private AA test upload
+// follows the initial private AA upload (version code 4), without retagging it.
+androidComponents.onVariants(androidComponents.selector().withBuildType("carTest")) { variant ->
+    variant.outputs.forEach { it.versionCode.set(5) }
+}
+tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "signReleaseBundle", "bundleRelease", "assembleRelease",
+    "packageCarTest", "packageCarTestBundle", "signCarTestBundle", "bundleCarTest", "assembleCarTest") }.configureEach {
     doFirst {
         check(releaseSigningFile.isFile) {
-            "Release signing is not configured. See docs/releasing.md; debug builds do not require a release key."
+            "Signed build configuration is missing. See docs/releasing.md; debug builds do not require a release key."
         }
     }
 }
@@ -62,6 +83,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.google.code.gson:gson:2.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.car.app:app:1.7.0")
+    debugImplementation("androidx.car.app:app-projected:1.7.0")
+    add("carTestImplementation", "androidx.car.app:app:1.7.0")
+    add("carTestImplementation", "androidx.car.app:app-projected:1.7.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

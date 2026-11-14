@@ -22,17 +22,17 @@ internal fun ObdAdapterContent(s: PilotState, onScan: () -> Unit, onSave: (ObdAd
     }
     val status = s.elm
     var selected by remember(s.gatewayId, s.boot, status?.revision) { mutableStateOf(status?.adapter) }
-    val editable = s.connected && status != null && !status.busy && !s.elmPending &&
+    val editable = s.connected && status != null && (!status.busy || status.operation == 5) && !s.elmPending &&
         (s.settings.source != Source.UDP || s.connectionPermitted && s.info?.security == "lab-plain")
     Text("Saved adapter: ${status?.adapter?.address ?: "None"}", style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.testTag("obd-saved-adapter"))
-    Text("The gateway reads OBD data after a vehicle refresh. Supports compatible Bluetooth Low Energy adapters; disconnect other OBD apps before use.",
+    Text("The gateway reads live OBD data while this app or Android Auto is active. Supports compatible Bluetooth Low Energy adapters.",
         style = MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick = onScan, enabled = editable, modifier = Modifier.weight(1f).testTag("obd-scan")) { Text("Find adapters") }
         TextButton(onClick = onReload, enabled = s.connected && !s.elmPending, modifier = Modifier.testTag("obd-reload")) { Text("Reload") }
     }
-    if (s.elmPending || status?.busy == true) {
+    if (s.elmPending || status?.busy == true && status.operation != 5) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(when { s.elmPending -> "Sending request…"; status?.scanning == true -> "Searching for adapters…"; else -> "Reading OBD data…" },
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("obd-progress"))

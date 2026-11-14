@@ -1,0 +1,8 @@
+Internal Android Auto test build:
+- Configurable two-page dashboard using gateway vehicle data.
+- Live HSCAN sampling while the app or Android Auto is active.
+- Wi-Fi connection with Bluetooth fallback.
+- Improved connection polling stability.
+- Fixed Bluetooth reconnects when live OBD sampling is active.
+
+Requires an eCMPilot gateway. Additional HSCAN readings require a compatible BLE ELM327 adapter.

@@ -319,3 +319,17 @@ lock age) and `details.trips` (independently aged trip values and six history
 slots). It never wakes the car. Regular status and details remain separate
 1024-byte datagrams. See [screen/data contract](../home-screens.md) and the
 [GW wire format](../../../ecmpilot-gw/docs/vehicle-details.md).
+
+
+## Live OBD session capability
+
+A gateway advertising `obd_session` accepts `obd.session` with current gateway
+and boot identities and `{session, sequence, active}` arguments. Session IDs
+are 32 lowercase hexadecimal characters. Renew with increasing sequence numbers
+every five seconds; the lease expires after 30 seconds. A duplicate sequence
+never extends expiry. The same dispatcher/lease is used over BLE and UDP.
+The app holds the session while its phone screen or Android Auto is active.
+This starts passive HSCAN acquisition, not vehicle wake or UDS polling.
+See [Dashboard and Android Auto](../dashboard.md) for lifetime and test-build
+behavior. The four-slot diagnostic queue is a prepared GW backend, not a public
+protocol operation in this version.

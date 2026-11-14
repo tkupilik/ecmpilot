@@ -93,7 +93,7 @@ class VehicleActionFeedbackTest {
             ui.runOnUiThread { repository.saveSettings(Settings(scene=DemoScene.CHARGING)) }
             ready()
             for (action in listOf(::refresh,::charge,::precondition,::programs)) assertSilentSuccess { action() }
-            ui.onNodeWithTag("menu-details").performScrollTo().performClick()
+            ui.homeMenu("menu-details").performClick()
             ui.onNodeWithText("SOC", substring=false).assertExists()
             ui.onNodeWithText("Driver SOC").assertDoesNotExist()
             ui.onNodeWithText("Close").performScrollTo().performClick()

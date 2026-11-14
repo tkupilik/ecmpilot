@@ -108,8 +108,8 @@ The test source is [GitHubScreenshotsTest.kt](../../app/src/androidTest/java/cz/
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s DEVICE_SERIAL install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s DEVICE_SERIAL shell am instrument -w -r -e class 'cz.ecmpilot.GitHubScreenshotsTest#captureDocumentationGallery' cz.ecmpilot.test/androidx.test.runner.AndroidJUnitRunner
-adb -s DEVICE_SERIAL pull /sdcard/Android/data/cz.ecmpilot/files/ CAPTURE_DIRECTORY
+adb -s DEVICE_SERIAL shell am instrument -w -r -e class 'cz.ecmpilot.GitHubScreenshotsTest#captureDocumentationGallery' cz.ecmpilot.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb -s DEVICE_SERIAL pull /sdcard/Android/data/cz.ecmpilot.debug/files/ CAPTURE_DIRECTORY
 ```
 
 On Windows, use `gradlew.bat`. The demo run writes `github-*.png`; these are copied byte-for-byte to this directory with `demo-` filenames. The visible diagnostic tail is filled with demo connections so a real gateway identifier is not published in the details image.
@@ -117,7 +117,7 @@ On Windows, use `gradlew.bat`. The demo run writes `github-*.png`; these are cop
 Live capture is a **separate opt-in** method. First configure/connect the app to the intended real gateway yourself, then run:
 
 ```sh
-adb -s DEVICE_SERIAL shell am instrument -w -r -e class 'cz.ecmpilot.GitHubScreenshotsTest#captureLiveVehicleGallery' -e captureLive true cz.ecmpilot.test/androidx.test.runner.AndroidJUnitRunner
+adb -s DEVICE_SERIAL shell am instrument -w -r -e class 'cz.ecmpilot.GitHubScreenshotsTest#captureLiveVehicleGallery' -e captureLive true cz.ecmpilot.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 It requires an existing UDP connection and only opens Home, Preconditioning, Charging, Doors and Trips. Files are named `github-live-*.png`; copy them as `live-*.png`. Without the opt-in argument the live method is skipped. The app/firmware versions and hardware validation status must be recorded again for future galleries.

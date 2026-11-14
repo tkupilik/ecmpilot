@@ -103,8 +103,8 @@ The tests write screenshots into this app's external files directory. Gradle's c
 ```powershell
 adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s emulator-5580 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s emulator-5580 shell am instrument -w -r -e class 'cz.ecmpilot.PilotAppTest#a_demoControlAndSheets,cz.ecmpilot.PilotAppTest#d_darkTheme' cz.ecmpilot.test/androidx.test.runner.AndroidJUnitRunner
-adb -s emulator-5580 pull /sdcard/Android/data/cz.ecmpilot/files/. artifacts/screens
+adb -s emulator-5580 shell am instrument -w -r -e class 'cz.ecmpilot.PilotAppTest#a_demoControlAndSheets,cz.ecmpilot.PilotAppTest#d_darkTheme' cz.ecmpilot.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5580 pull /sdcard/Android/data/cz.ecmpilot.debug/files/. artifacts/screens
 ```
 
 The local development helper's `check` command deliberately runs host JVM tests/lint only, without starting or modifying any Android device.
@@ -118,7 +118,7 @@ vehicle commands. Without an explicit `gatewayHosts` argument it skips networkin
 After building/installing the debug and androidTest APKs manually, run:
 
 ```powershell
-adb -s YOUR_DEVICE shell am instrument -w -r -e class cz.ecmpilot.LocalConnectionDeviceTest -e gatewayHosts '192.168.1.220,opel-dash.lan' cz.ecmpilot.test/androidx.test.runner.AndroidJUnitRunner
+adb -s YOUR_DEVICE shell am instrument -w -r -e class cz.ecmpilot.LocalConnectionDeviceTest -e gatewayHosts '192.168.1.220,opel-dash.lan' cz.ecmpilot.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Test both VPN active (including non-bypassable mode) and VPN inactive. On active
@@ -140,3 +140,53 @@ climate-setpoints.json is a1004-byte compact response from the actual LCD C code
 after native2AD/350 decoding and VehicleDataTick:20°C left,21°C right,5.5°C
 evaporator, cabin unknown. JVM tests decode this fixture without prettifying it
 beyond the1024-byte protocol cap.
+
+
+## Dashboard / AA development checks
+
+`DashboardTest` covers saved page repair, selection/reordering, shared INFO/OBD
+formatting, independent freshness and split/full display geometry.
+`DashboardUiTest.previewBothPages` uses demo data, captures the shared renderer
+on both phone preview pages and restores the original connection settings.
+It sends no vehicle command. This test needs a connected, unlocked device;
+building the instrumentation APK alone does not execute it.
+
+The AA service is restricted to debug/carTest. Test projection, switching to
+another AA app, locking the phone and leaving projection separately on a head
+unit or DHU. Observe live OBD lease expiry and ELM cleanup when all consumers
+leave. See [Dashboard](dashboard.md). No general UDS calls are scheduled.
+
+
+### Polling coroutine size
+
+During the 2026-11-14 device checks, two native ART interpreter crashes were
+recorded on a Samsung A55 / Android 16 in the former `PilotRepository.runLoop`.
+That generated DEX method contained 78,940 code units. This evidence does not
+establish a general Android failure mode. Connection lifetime, per-connection
+state, configuration actions and observation reads were separated into regular
+worker/session methods, preserving transport identity and request sequencing.
+StateFlow updates also use a non-inline helper. The largest repository method
+is now 5,342 DEX code units in the debug APK, versus the former single 78,940-unit
+method. Keep these steps separate as
+more services are added; do not fold all transport/action logic into one suspend
+state machine. Physical reconnect/cancellation and demo-action tests complement
+unit tests for this path.
+
+### Live OBD status and Bluetooth reconnect regression
+
+The gateway reports ELM operation `5` while holding an app/AA live sampling
+lease. The phone must accept this status as well as snapshot operation `4`;
+rejecting it interrupts observation polling and discards the Bluetooth link
+immediately after successful identification. `ObdProtocolTest` covers accepting
+the live status, retaining it across the next OBD page, and rejecting unknown
+operation values. Bluetooth parser errors also include the request operation
+to distinguish a response schema failure from connection or framing failures.
+
+On 2026-11-14, the updated Dev APK was installed on the Samsung A55 without
+changing its preferences. Bluetooth identification and HSCAN observations were
+confirmed in the phone UI; the live-status schema error disappeared. Separate
+intermittent ATT write error `14` remained with the installed gateway firmware.
+A gateway partial-frame timeout race was found and fixed with host regression
+coverage; its effect on hardware still needs confirmation after flashing the
+new gateway image. Private AA bundle version code `5` includes the phone fix;
+the existing Play installation (code `4`) was preserved.

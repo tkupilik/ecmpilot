@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('build','check','release','install','devices')][string]$Action = 'build',
+    [ValidateSet('build','check','release','carTest','install','devices')][string]$Action = 'build',
     [string]$Device,
     [switch]$Offline
 )
@@ -20,6 +20,7 @@ try {
     [string[]]$tasks = switch ($Action) {
         'check' { @(':app:testDebugUnitTest', ':app:lintDebug') }
         'release' { @(':app:testDebugUnitTest', ':app:lintRelease', ':app:bundleRelease', ':app:assembleRelease') }
+        'carTest' { @(':app:testDebugUnitTest', ':app:lintCarTest', ':app:bundleCarTest', ':app:assembleCarTest') }
         default { @(':app:assembleDebug') }
     }
     [string[]]$flags = @('--no-daemon','--console=plain'); if ($Offline) { $flags += '--offline' }
@@ -29,7 +30,7 @@ try {
         $selector = if ($Device) { @('-s', $Device) } else { @('-d') }
         & $adbPath @selector install -r 'app\build\outputs\apk\debug\app-debug.apk'
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & $adbPath @selector shell am start -n 'cz.ecmpilot/.MainActivity'
+        & $adbPath @selector shell am start -n 'cz.ecmpilot.debug/cz.ecmpilot.MainActivity'
         exit $LASTEXITCODE
     }
 } finally { Pop-Location }
