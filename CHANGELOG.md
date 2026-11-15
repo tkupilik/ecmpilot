@@ -4,6 +4,11 @@ Notable changes to eCMPilot will be documented here.
 
 ## [Unreleased]
 
+- Move Dashboard to the bottom of the Home menu. Add gateway-owned Wi-Fi access
+  point settings in Gateway: enable, network name, masked password and automatic
+  shutdown when connected to Wi-Fi. Save through the active UDP/BLE transport
+  without changing transport priorities or station selection.
+
 - Accept live OBD sampling operation 5 in gateway status replies. Previously,
   receiving it caused the app to reject valid data and repeatedly reconnect
   Bluetooth. Include the request operation in Bluetooth response parsing errors.

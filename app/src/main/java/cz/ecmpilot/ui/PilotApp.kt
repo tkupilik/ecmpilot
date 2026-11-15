@@ -85,7 +85,7 @@ fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
             Sheet.CHARGING -> ChargingSheet(state, onClose = { sheet = null }, onApply = repository::submit, onAutoRefresh = repository::saveAutoRefresh, onSchedule = repository::saveChargeSchedule, onReload = repository::reconnect)
             Sheet.CONNECTION -> ConnectionSheet(state, onClose = { sheet = null }, onSave = { repository.saveSettings(it) }, onRefresh = repository::reconnect, onPermission = onRequestPermission)
             Sheet.GATEWAY -> GatewaySheet(state, onClose = { sheet = null }, onAutoRefresh = repository::saveAutoRefresh, onLowPower = repository::saveLowPower, onReload = repository::reconnect,
-                onObdScan = repository::scanObdAdapters, onObdSave = repository::saveObdAdapter)
+                onObdScan = repository::scanObdAdapters, onObdSave = repository::saveObdAdapter, onApSave = repository::saveGatewayAp)
             Sheet.DETAILS -> DetailsSheet(state, repository::diagnosticText, onClose = { sheet = null })
             Sheet.BODY -> SheetFrame("Doors & locks", onClose = { sheet = null }) { BodyContent(state) }
             Sheet.DASHBOARD -> SheetFrame("Dashboard", onClose = { sheet = null }) {
@@ -153,10 +153,10 @@ private fun Home(s: PilotState, modifier: Modifier, onSettings: () -> Unit, onDe
             if (s.info?.testMode == true) SecondaryText("Varstore test data · No CAN or vehicle commands")
         }
         item { VehicleOverview(s, onClimate, onCharge, onBody) }
-        item { HomeMenuRow("Dashboard", "Android Auto display & values", onDashboard, "menu-dashboard") }
         item { HomeMenuRow("Trips & consumption", "Trip 1 · Trip 2 · Consumption history", onTrips, "menu-trips") }
         item { HomeMenuRow("Vehicle details", v?.reading("odometer_km")?.value?.let { "${String.format(Locale.UK, "%,.0f", it)} km" } ?: "Vehicle readings & diagnostics", onDetails, "menu-details") }
         item { HomeMenuRow("Gateway", "Refresh, sleep & OBD adapter", onGateway, "menu-gateway") }
+        item { HomeMenuRow("Dashboard", "Android Auto display & values", onDashboard, "menu-dashboard") }
         if (s.error != null) item { SecondaryText(s.error) }
     }
 }
@@ -307,7 +307,7 @@ private fun controlReason(s: PilotState, domain: String, supported: Boolean): St
 }
 
 @Composable private fun GatewaySheet(s: PilotState, onClose: () -> Unit, onAutoRefresh: (AutoRefreshSettings) -> Unit, onLowPower: (LowPowerSettings) -> Unit, onReload: () -> Unit,
-    onObdScan: () -> Unit, onObdSave: (ObdAdapter) -> Unit) {
+    onObdScan: () -> Unit, onObdSave: (ObdAdapter) -> Unit, onApSave: (GatewayApSettings) -> Unit) {
     SheetFrame("Gateway", onClose) {
         val gateway = if (s.settings.source == Source.DEMO) "Demo gateway" else s.gatewayAddress ?: s.settings.host
         val refreshStatus = s.autoRefresh?.description ?: "Reading gateway settings…"
@@ -318,6 +318,7 @@ private fun controlReason(s: PilotState, domain: String, supported: Boolean): St
         LowPowerContent(s, onLowPower, onReload)
         ChargeLimitContent(s, onAutoRefresh, onReload, showTarget = false)
         ObdAdapterContent(s, onObdScan, onObdSave, onReload)
+        GatewayApContent(s, onApSave, onReload)
     }
 }
 

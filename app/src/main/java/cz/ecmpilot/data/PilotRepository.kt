@@ -37,6 +37,9 @@ class PilotRepository(private val context: Context) {
     private data class ElmAction(val adapter: ObdAdapter?, val revision: Long, val generation: Long,
         val gw: String, val boot: String, val host: String, val port: Int, val source: Source)
     private val elmActions = Channel<ElmAction>(1)
+    private data class ApSave(val settings: GatewayApSettings, val gw: String, val boot: String,
+        val host: String, val port: Int, val source: Source)
+    private val apSaves = Channel<ApSave>(1)
     private data class VehicleRequest(val desired: DesiredCommand, val correlation: Correlation)
     private val vehicleRequests = Channel<VehicleRequest>(1)
     @Volatile private var visible = false
@@ -57,6 +60,7 @@ class PilotRepository(private val context: Context) {
     private fun setActive(value: Boolean) {
         visible = value; pause?.cancel()
         if (value) start() else {
+            if (apSaves.tryReceive().isSuccess) updateState { it.copy(wifiApSaving = false, wifiApError = "Save cancelled before sending.") }
             if (elmActions.tryReceive().isSuccess) updateState { it.copy(elmPending = false, elmError = "Request cancelled before sending.") }
             while (vehicleRequests.tryReceive().isSuccess) Unit
             if(scheduleSaves.tryReceive().isSuccess)updateState {it.copy(chargeScheduleSaving=false,chargeScheduleError="Save cancelled before sending.")}
@@ -83,16 +87,26 @@ class PilotRepository(private val context: Context) {
         require(!state.value.autoRefreshSaving) { "Wait for automatic refresh settings to finish saving" }
         require(!state.value.chargeScheduleSaving) { "Wait for off-peak settings to finish saving" }
         require(!state.value.lowPowerSaving) { "Wait for low-power settings to finish saving" }
+        require(!state.value.wifiApSaving) { "Wait for access point settings to finish saving" }
         require(!state.value.elmPending) { "Wait for the OBD adapter request to finish" }
         stop()
         store.save(s)
-        updateState { it.copy(settings = s, connected = false, connecting = true, gatewayId = null, boot = null, info = null, vehicle = null, details = null, programs = null, autoRefresh = null, lowPower = null, chargeSchedule = null, elm = null, obd = emptyMap(), elmError = null, elmMessage = null, chargeScheduleSavedRevision = null, chargeScheduleError = null, lowPowerSavedRevision = null, lowPowerError = null, autoRefreshSavedRevision = null, autoRefreshError = null, error = null,
+        updateState { it.copy(settings = s, connected = false, connecting = true, gatewayId = null, boot = null, info = null, vehicle = null, details = null, programs = null, autoRefresh = null, lowPower = null, chargeSchedule = null, wifiAp = null, wifiApError = null, wifiApSavedRevision = null, elm = null, obd = emptyMap(), elmError = null, elmMessage = null, chargeScheduleSavedRevision = null, chargeScheduleError = null, lowPowerSavedRevision = null, lowPowerError = null, autoRefreshSavedRevision = null, autoRefreshError = null, error = null,
             command = if (s.source == Source.UDP) store.loadCommand() else null) }
         if (visible) start()
     }
     // Reconnect/passive reads must never issue vehicle.refresh (including settings save).
-    fun reconnect() { refreshRequested = true; updateState { it.copy(autoRefreshError = null, lowPowerError = null, chargeScheduleError = null, elmError = null, elmMessage = null) } }
+    fun reconnect() { refreshRequested = true; updateState { it.copy(autoRefreshError = null, lowPowerError = null, chargeScheduleError = null, elmError = null, elmMessage = null, wifiApError = null, wifiApSavedRevision = null) } }
     fun refresh() { submit(DesiredCommand.VehicleRefresh) }
+    fun saveGatewayAp(config: GatewayApSettings) {
+        val s = state.value
+        if (!visible || !s.connected || s.wifiAp == null || "wifi_ap" !in (s.info?.fields ?: emptySet()) ||
+            s.wifiApSaving || s.command?.pending == true || !config.valid() ||
+            s.settings.source == Source.UDP && (!s.connectionPermitted || s.info?.security != "lab-plain")) return
+        val request = ApSave(config, s.gatewayId ?: return, s.boot ?: return, s.settings.host, s.settings.port, s.settings.source)
+        updateState { it.copy(wifiApSaving = true, wifiApError = null, wifiApSavedRevision = null) }
+        if (!apSaves.trySend(request).isSuccess) updateState { it.copy(wifiApSaving = false, wifiApError = "Another access point save is pending.") }
+    }
     fun scanObdAdapters() = requestElm(null)
     fun saveObdAdapter(adapter: ObdAdapter) = requestElm(adapter)
     private fun requestElm(adapter: ObdAdapter?) {
@@ -160,9 +174,11 @@ class PilotRepository(private val context: Context) {
         while (autoSaves.tryReceive().isSuccess) Unit
         while (lowSaves.tryReceive().isSuccess) Unit
         while (scheduleSaves.tryReceive().isSuccess) Unit
+        while (apSaves.tryReceive().isSuccess) Unit
         while (elmActions.tryReceive().isSuccess) Unit
         while (vehicleRequests.tryReceive().isSuccess) Unit
-        updateState { it.copy(connected = false, connecting = false, autoRefreshSaving = false, lowPowerSaving = false, chargeScheduleSaving = false, elmPending = false,
+        updateState { it.copy(connected = false, connecting = false, autoRefreshSaving = false, lowPowerSaving = false, chargeScheduleSaving = false, wifiApSaving = false, elmPending = false,
+            wifiApError = if (it.wifiApSaving) "Save interrupted. Reload to check the result." else it.wifiApError,
             elmError = if (it.elmPending) "Request interrupted. Reload to check the result." else it.elmError,
             chargeScheduleError = if (it.chargeScheduleSaving) "Save interrupted. Reload to check the result." else it.chargeScheduleError,
             lowPowerError = if (it.lowPowerSaving) "Save interrupted. Reload gateway settings to check the result." else it.lowPowerError,
@@ -217,6 +233,7 @@ class PilotRepository(private val context: Context) {
                         publishCommand(state.value.command!!.copy(phase = if (expired) "unknown" else state.value.command!!.phase,
                             message = if (expired) "Result unconfirmed. Vehicle confirmation timed out." else "Connection interrupted. Waiting to check the original request…"))
                     }
+                    if (apSaves.tryReceive().isSuccess) updateState { it.copy(wifiApSaving = false, wifiApError = "Connection interrupted before sending settings. Reload after reconnecting.") }
                     if (autoSaves.tryReceive().isSuccess) updateState { it.copy(autoRefreshSaving = false,
                         autoRefreshError = "Connection interrupted before sending settings. Try again after reconnecting.") }
                     if(scheduleSaves.tryReceive().isSuccess)updateState {it.copy(chargeScheduleSaving=false,chargeScheduleError="Connection interrupted before sending settings.")}
@@ -244,6 +261,7 @@ class PilotRepository(private val context: Context) {
             var lastAutoRefreshMs = Long.MIN_VALUE / 2
             var lastLowPowerMs = Long.MIN_VALUE / 2
             var lastScheduleMs = Long.MIN_VALUE / 2
+            var lastApMs = Long.MIN_VALUE / 2
             var lastElmMs = Long.MIN_VALUE / 2
             var obdPage = 0
             suspend fun exchange(request: Request, retry: Boolean = false): Status {
@@ -254,7 +272,7 @@ class PilotRepository(private val context: Context) {
                 if (previousBoot != null && previousBoot != response.boot) {
                     val old = state.value.command
                     if (old?.pending == true) publishCommand(old.copy(phase = "unknown", message = "Gateway restarted. Previous result unconfirmed."))
-                    updateState { it.copy(info = null, vehicle = null, details = null, programs = null, autoRefresh = null, lowPower = null, chargeSchedule = null, chargeScheduleSavedRevision = null, chargeScheduleError = null, lowPowerSavedRevision = null, lowPowerError = null, autoRefreshSavedRevision = null) }
+                    updateState { it.copy(info = null, vehicle = null, details = null, programs = null, autoRefresh = null, lowPower = null, chargeSchedule = null, wifiAp = null, wifiApError = null, wifiApSavedRevision = null, chargeScheduleSavedRevision = null, chargeScheduleError = null, lowPowerSavedRevision = null, lowPowerError = null, autoRefreshSavedRevision = null) }
                 }
                 identity = response.gw; boot = response.boot
                 tracker.accept(response)
@@ -262,7 +280,7 @@ class PilotRepository(private val context: Context) {
                 failures = 0
                 updateState { it.copy(connected = true, connecting = false, gatewayId = response.gw, boot = response.boot, gatewayAddress = gateway.addressLabel,
                     info = response.info ?: if (previousBoot != null && previousBoot != response.boot) null else it.info,
-                    vehicle = tracker.snapshot, details = tracker.details, programs = tracker.programs, autoRefresh = tracker.autoRefresh, lowPower = tracker.lowPower, chargeSchedule = tracker.chargeSchedule, elm = tracker.elm, obd = tracker.obd,
+                    vehicle = tracker.snapshot, details = tracker.details, programs = tracker.programs, autoRefresh = tracker.autoRefresh, lowPower = tracker.lowPower, chargeSchedule = tracker.chargeSchedule, elm = tracker.elm, obd = tracker.obd, wifiAp = tracker.wifiAp,
                     elmError = if (previousBoot != null && previousBoot != response.boot) null else it.elmError,
                     elmMessage = if (previousBoot != null && previousBoot != response.boot) null else it.elmMessage, error = null, nowMs = clock()) }
                 val current = state.value.command
@@ -307,7 +325,22 @@ class PilotRepository(private val context: Context) {
                 if (response.error != null) throw IOException("OBD session: ${response.error}")
                 lastLiveMs=clock(); liveEnabled=active
             }
+            suspend fun apConfigurationAction() {
+                val save = apSaves.tryReceive().getOrNull() ?: return
+                try {
+                    require(visible && save.gw == identity && save.boot == boot && save.host == settings.host &&
+                        save.port == settings.port && save.source == settings.source) { "Gateway session changed. Reload before saving." }
+                    val result = exchange(Protocol.request(store.clientId, "wifi_ap.set", save.gw, save.boot, save.settings.args()), retry = true)
+                    require(result.boot == save.boot) { "Gateway restarted while saving. Reload to check the result." }
+                    result.error?.let { throw IOException(gatewayApError(it)) }
+                    val saved = requireNotNull(result.wifiAp) { "Gateway did not return access point settings." }
+                    updateState { it.copy(wifiApSaving = false, wifiApError = null, wifiApSavedRevision = saved.revision) }
+                    lastApMs = clock()
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (error: Exception) { updateState { it.copy(wifiApSaving = false, wifiApError = error.message ?: "Save unconfirmed. Reload to check the result.") } }
+            }
             suspend fun configurationActions() {
+                apConfigurationAction()
                 elmActions.tryReceive().getOrNull()?.let { action ->
                     try {
                         require(visible && action.gw == identity && action.boot == boot && action.host == settings.host &&
@@ -391,6 +424,10 @@ class PilotRepository(private val context: Context) {
             }
             suspend fun observations(refreshCommand: Boolean) {
                 var extrasOk = true
+                if ("wifi_ap" in (state.value.info?.fields ?: emptySet()) && (refreshCommand || clock() - lastApMs >= 5000)) {
+                    if (read(Protocol.request(store.clientId, "wifi_ap.get", identity, boot)) == null) extrasOk = false
+                    lastApMs = clock()
+                }
                 if ("elm327" in (state.value.info?.fields ?: emptySet()) &&
                     (refreshCommand || clock() - lastElmMs >= if (state.value.elm?.busy == true) 1000 else 5000)) {
                     val elm = read(Protocol.request(store.clientId, "elm327.get", identity, boot))
@@ -534,7 +571,7 @@ class PilotRepository(private val context: Context) {
                     observations(refreshCommand)
                     val wait = if (state.value.command?.pending == true) 500L else 1000L
                     var waited = 0L
-                    while (waited < wait && !refreshRequested && state.value.command?.phase != "preparing" && !state.value.autoRefreshSaving && !state.value.lowPowerSaving && !state.value.chargeScheduleSaving) { delay(100); waited += 100 }
+                    while (waited < wait && !refreshRequested && state.value.command?.phase != "preparing" && !state.value.autoRefreshSaving && !state.value.lowPowerSaving && !state.value.chargeScheduleSaving && !state.value.wifiApSaving) { delay(100); waited += 100 }
                 }            }
         }
     }

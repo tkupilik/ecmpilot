@@ -1,5 +1,6 @@
 package cz.ecmpilot.protocol
 
+import cz.ecmpilot.model.GatewayApSettings
 import cz.ecmpilot.model.ChargeScheduleSettings
 import cz.ecmpilot.model.LowPowerSettings
 import cz.ecmpilot.model.ObdAdapter
@@ -31,6 +32,7 @@ class DemoConnection(private val scene: DemoScene, private val clock: () -> Long
     private var sleepSettings=LowPowerSettings()
     private var chargeSchedule=ChargeScheduleSettings()
     private var obdAdapter: ObdAdapter? = null
+    private var wifiAp = GatewayApSettings(1, false, true, "eCMPilot-Demo", "demo-password")
     private var elmRevision = 1L
     private var elmGeneration = 0L
     private var scanUntil = 0L
@@ -49,6 +51,25 @@ class DemoConnection(private val scene: DemoScene, private val clock: () -> Long
             "state.get" -> json.add("state", state())
             "vehicle.details.get" -> json.add("details", details())
             "obd.get" -> json.add("obd", obd(request.json.getAsJsonObject("args").get("page").asInt))
+            "wifi_ap.get" -> json.add("wifi_ap", wifiAp.args())
+            "wifi_ap.set" -> {
+                val a = request.json.getAsJsonObject("args")
+                val desired = runCatching {
+                    require(a.keySet() == setOf("rev", "enabled", "auto_off", "ssid", "password"))
+                    require(a.get("rev").asJsonPrimitive.isNumber && Regex("[1-9][0-9]*").matches(a.get("rev").asString))
+                    require(a.get("enabled").asJsonPrimitive.isBoolean && a.get("auto_off").asJsonPrimitive.isBoolean)
+                    require(a.get("ssid").asJsonPrimitive.isString && a.get("password").asJsonPrimitive.isString)
+                    GatewayApSettings(a.get("rev").asLong, a.get("enabled").asBoolean, a.get("auto_off").asBoolean,
+                        a.get("ssid").asString, a.get("password").asString).also { require(it.valid()) }
+                }.getOrNull()
+                when {
+                    request.json.get("boot")?.asString != boot -> json.addProperty("error", "wrong_boot")
+                    desired == null -> json.addProperty("error", "invalid_argument")
+                    desired.copy(revision = wifiAp.revision) == wifiAp -> json.add("wifi_ap", wifiAp.args())
+                    desired.revision != wifiAp.revision -> json.addProperty("error", "settings_conflict")
+                    else -> { wifiAp = desired.copy(revision = wifiAp.revision + 1); json.add("wifi_ap", wifiAp.args()) }
+                }
+            }
             "elm327.get" -> json.add("elm327", elm())
             "elm327.scan" -> {
                 val generation = request.json.getAsJsonObject("args").get("generation").asLong
@@ -179,7 +200,7 @@ class DemoConnection(private val scene: DemoScene, private val clock: () -> Long
     }
     private fun info() = JsonObject().apply {
         addProperty("firmware", "in-process demo 0.1"); addProperty("security", "demo"); addProperty("timezone", "Europe/Prague")
-        add("fields", JsonArray().apply { listOf("soc_pct", "range_km", "cabin_c", "outside_c", "battery_min_c", "battery_max_c", "odometer_km", "vehicle_details", "climate_programs", "auto_refresh", "charge_limit", "low_power", "charge_schedule", "elm327", "obd").forEach(::add) })
+        add("fields", JsonArray().apply { listOf("soc_pct", "range_km", "cabin_c", "outside_c", "battery_min_c", "battery_max_c", "odometer_km", "vehicle_details", "climate_programs", "auto_refresh", "charge_limit", "low_power", "charge_schedule", "elm327", "obd", "wifi_ap").forEach(::add) })
         add("operations", JsonObject().apply {
             if (scene != DemoScene.READ_ONLY) {
                 add("vehicle.refresh", JsonObject().apply { addProperty("verified", true); addProperty("confirmation", true) })

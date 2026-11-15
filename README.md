@@ -178,3 +178,5 @@ Vehicle research and wiring notes are under [wiring.md](wiring.md); the firmware
 Original project code is **[BSD-2-Clause](LICENSE)**. Third-party libraries keep their own licenses; see [third-party notices](third_party/NOTICE.md). Community CAN research used by the companion firmware has its own attribution and validation records in that repository.
 
 Experimental software, provided without warranty. Vehicle installation and control require appropriate electrical and vehicle validation. There is no official Opel/Stellantis affiliation or endorsement.
+
+See [Gateway Wi-Fi access point](docs/gateway-access-point.md) for configuring the gateway network from the phone, including over Bluetooth.

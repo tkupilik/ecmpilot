@@ -139,6 +139,10 @@ data class PilotState(
     val lowPowerSaving: Boolean = false,
     val lowPowerError: String? = null,
     val lowPowerSavedRevision: Long? = null,
+    val wifiAp: GatewayApSettings? = null,
+    val wifiApSaving: Boolean = false,
+    val wifiApError: String? = null,
+    val wifiApSavedRevision: Long? = null,
     val elm: ElmStatus? = null,
     val elmPending: Boolean = false,
     val elmError: String? = null,
@@ -148,7 +152,7 @@ data class PilotState(
     val connectionPermitted get() = permissionGranted || bluetoothPermissionGranted
     val readOnly get() = settings.source == Source.UDP && !settings.allowLabControls
     fun controlReady(domain: String): Boolean {
-        if (!connected || settings.source == Source.UDP && !connectionPermitted || command?.pending == true || autoRefreshSaving || lowPowerSaving || chargeScheduleSaving) return false
+        if (!connected || settings.source == Source.UDP && !connectionPermitted || command?.pending == true || autoRefreshSaving || lowPowerSaving || chargeScheduleSaving || wifiApSaving) return false
         if (settings.source == Source.UDP && info?.security != "lab-plain") return false
         if (domain == "refresh") return info?.refresh() == true
         if (readOnly) return false

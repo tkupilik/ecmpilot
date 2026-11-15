@@ -16,7 +16,14 @@ fun newId(): String = UUID.randomUUID().toString().replace("-", "")
 
 data class Request(val id: String, val json: JsonObject) {
     val correlation get() = json.get("correlation_id")?.let { Correlation(json.get("client_session").asString, it.asLong) }
-    fun bytes(): ByteArray = json.toString().toByteArray(Charsets.UTF_8).also {
+    fun bytes(): ByteArray = buildString {
+        // The gateway accepts ASCII JSON on the wire; escaped Unicode keeps
+        // UTF-8 SSIDs usable without changing the transport or request identity.
+        for (c in json.toString()) {
+            if (c.code < 128) append(c)
+            else { append("\\u"); append(c.code.toString(16).padStart(4, '0')) }
+        }
+    }.toByteArray(Charsets.UTF_8).also {
         if (it.size > Protocol.MAX_BYTES) throw ProtocolException("Request exceeds UDP size limit")
     }
 }
@@ -32,6 +39,7 @@ data class Status(
     val chargeSchedule: ChargeScheduleStatus? = null,
     val elm: ElmStatus? = null,
     val obd: ObdPage? = null,
+    val wifiAp: GatewayApSettings? = null,
 )
 
 /** Tree-based Gson parsing avoids reflection and keeps the Android and JVM test codecs identical. */
@@ -57,9 +65,9 @@ object Protocol {
         val json = JsonObject().apply {
             addProperty("v", 0); addProperty("type", "request"); addProperty("client", client); addProperty("id", id)
             if (gw == null) add("gw", JsonNull.INSTANCE) else addProperty("gw", gw)
-            if (boot != null) addProperty("boot", boot)
-            if (deadline != null) addProperty("deadline_ms", deadline)
-            if (domainRev != null) addProperty("domain_rev", domainRev)
+            if (boot != null) { addProperty("boot", boot) }
+            if (deadline != null) { addProperty("deadline_ms", deadline) }
+            if (domainRev != null) { addProperty("domain_rev", domainRev) }
             addProperty("op", op); add("args", args)
             correlation?.let { addProperty("client_session", it.session); addProperty("correlation_id", it.id) }
         }
@@ -217,7 +225,11 @@ object Protocol {
                 CommandResult(c.string("id").also { require(idPattern.matches(it)) }, c.long("revision"), phase, c.errorCode("error"), c.optionalString("reason"), correlation, preconditioningFeedback)
             }
             val correlationId = root.optionalLong("correlation_id")?.also { require(it in 1..0xffff_ffffL) }
-            return Status(gw, boot, reply, seq, now, info, state, command, root.errorCode("error"), receivedMs, roundTripMs, details, programs, autoRefresh, correlationId, lowPower, chargeSchedule, elm, obd)
+            val wifiAp = root.obj("wifi_ap")?.let { a ->
+                GatewayApSettings(a.long("rev"), requireNotNull(a.bool("enabled")), requireNotNull(a.bool("auto_off")),
+                    a.string("ssid"), a.string("password")).also { require(it.valid()) { "Invalid access point settings" } }
+            }
+            return Status(gw, boot, reply, seq, now, info, state, command, root.errorCode("error"), receivedMs, roundTripMs, details, programs, autoRefresh, correlationId, lowPower, chargeSchedule, elm, obd, wifiAp)
         } catch (error: Exception) {
             if (error is ProtocolException) throw error
             throw ProtocolException("Invalid gateway response: ${error.message?.take(140) ?: "JSON error"}")
@@ -267,10 +279,11 @@ class StatusTracker {
     var autoRefresh: AutoRefreshStatus? = null; private set
     var lowPower: LowPowerStatus? = null; private set
     var chargeSchedule: ChargeScheduleStatus? = null; private set
+    var wifiAp: GatewayApSettings? = null; private set
     var elm: ElmStatus? = null; private set
     var obd: Map<String, Reading> = emptyMap(); private set
     fun accept(status: Status): Boolean {
-        if (boot != status.boot) { boot = status.boot; seq = -1; snapshot = null; details = null; programs = null; autoRefresh = null; lowPower = null; chargeSchedule = null; elm = null; obd = emptyMap() }
+        if (boot != status.boot) { boot = status.boot; seq = -1; snapshot = null; details = null; programs = null; autoRefresh = null; lowPower = null; chargeSchedule = null; elm = null; wifiAp = null; obd = emptyMap() }
         if (status.seq <= seq) return false
         seq = status.seq
         status.state?.let { snapshot = it }
@@ -280,6 +293,7 @@ class StatusTracker {
         status.lowPower?.let { lowPower = it }
         status.chargeSchedule?.let { chargeSchedule = it }
         status.elm?.let { elm = it }
+        status.wifiAp?.let { wifiAp = it }
         status.obd?.let { obd = obd + it.readings }
         return true
     }
