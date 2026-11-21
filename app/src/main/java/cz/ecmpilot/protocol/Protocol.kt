@@ -40,6 +40,8 @@ data class Status(
     val elm: ElmStatus? = null,
     val obd: ObdPage? = null,
     val wifiAp: GatewayApSettings? = null,
+    val energy: EnergySample? = null,
+    val invalidSections: Set<String> = emptySet(),
 )
 
 /** Tree-based Gson parsing avoids reflection and keeps the Android and JVM test codecs identical. */
@@ -49,6 +51,7 @@ object Protocol {
     fun nextCorrelation() = correlations.next()
     private val idPattern = Regex("[a-f0-9]{32}")
     private val integer = Regex("0|[1-9][0-9]*")
+    private val signedInteger = Regex("-?(?:0|[1-9][0-9]*)")
     fun chargeModeArgs(command: DesiredCommand.ChargeMode, timezone: String?): JsonObject = JsonObject().apply {
         require(command.mode in setOf("immediate", "deferred")) { "Invalid charging mode" }
         addProperty("mode", command.mode)
@@ -90,72 +93,86 @@ object Protocol {
             val boot = root.string("boot").also { require(idPattern.matches(it)) }
             val reply = root.string("reply_to").also { require(idPattern.matches(it)) }
             val seq = root.long("seq"); val now = root.long("now_ms")
-            val stamp: (JsonObject) -> Stamp = { Stamp(it.optionalLong("age_ms"), receivedMs, roundTripMs) }
-            val info = root.obj("info")?.let { i ->
-                val operations = i.obj("operations")?.entrySet()?.associate { (key, value) ->
-                    val o = value.asJsonObject
-                    key to Operation(o.bool("verified") == true, o.bool("confirmation") == true,
-                        o.array("enabled")?.map { require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean); it.asBoolean }?.toSet() ?: emptySet(),
-                        o.array("modes")?.map { require(it.isJsonPrimitive && it.asJsonPrimitive.isString); it.asString }?.toSet() ?: emptySet(),
-                        o.bool("persistent_schedule") == true)
-                } ?: emptyMap()
-                GatewayInfo(i.optionalString("firmware") ?: "Unknown", i.optionalString("security") ?: "unknown",
-                    i.optionalString("timezone"), i.array("fields")?.map { require(it.asJsonPrimitive.isString); it.asString }?.toSet() ?: emptySet(), operations, i.optionalString("control_backend"))
+            val invalidSections=mutableSetOf<String>()
+            fun <T> section(name: String, parse: (JsonObject)->T): T? {
+                val value=root.value(name) ?: return null
+                return try { parse(value.asJsonObject) }
+                catch (_: Exception) { invalidSections+=name;null }
             }
-            val state = root.obj("state")?.let { s ->
+            val stamp: (JsonObject) -> Stamp = { Stamp(it.observedLong("age_ms"), receivedMs, roundTripMs) }
+            fun fieldStamp(obj: JsonObject,key: String): Stamp =
+                if(obj.has(key))Stamp(obj.observedLong(key),receivedMs,roundTripMs) else stamp(obj)
+            fun reading(value: JsonElement?,range: ClosedFloatingPointRange<Double>): Reading {
+                val obj=value?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?: return Reading(null,Stamp(null,receivedMs,roundTripMs))
+                val age=obj.observedLong("age_ms")
+                val badAge=obj.value("age_ms")!=null && age==null
+                return Reading(if(badAge)null else obj.observedNumber("value",range),Stamp(age,receivedMs,roundTripMs))
+            }
+            val info = section("info") { i ->
+                val operations=i.observedObject("operations")?.entrySet()?.mapNotNull { (key,value) ->
+                    observation {
+                        val o=value.asJsonObject
+                        key to Operation(o.bool("verified") == true,o.bool("confirmation") == true,
+                            o.array("enabled")?.map { require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean);it.asBoolean }?.toSet() ?: emptySet(),
+                            o.array("modes")?.map { require(it.isJsonPrimitive && it.asJsonPrimitive.isString);it.asString }?.toSet() ?: emptySet(),
+                            o.bool("persistent_schedule") == true)
+                    }
+                }?.toMap() ?: emptyMap()
+                GatewayInfo(i.observedString("firmware") ?: "Unknown",i.observedString("security") ?: "unknown",
+                    i.observedString("timezone"),i.observedArray("fields")?.mapNotNull {
+                        it.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+                    }?.toSet() ?: emptySet(),operations,i.observedString("control_backend"))
+            }
+            val state = section("state") { s ->
                 val metrics = mapOf("soc_pct" to (0.0..100.0), "range_km" to (0.0..2000.0), "cabin_c" to (-60.0..100.0),
                     "outside_c" to (-60.0..100.0), "battery_min_c" to (-60.0..150.0), "battery_max_c" to (-60.0..150.0),
                     "odometer_km" to (0.0..10_000_000.0), "voltage_v" to (0.0..1000.0), "current_a" to (-2000.0..2000.0),
                     "aux_battery_soc_pct" to (0.0..100.0), "aux_battery_voltage_v" to (0.0..32.0),
                     "climate_left_setpoint_c" to (0.0..60.0), "climate_right_setpoint_c" to (0.0..60.0),
                     "evaporator_c" to (-40.0..85.0))
-                val readings = metrics.mapNotNull { (key, range) -> s.obj(key)?.let { key to Reading(it.number("value", range), stamp(it)) } }.toMap()
-                val v = s.obj("vehicle") ?: JsonObject(); val c = s.obj("climate") ?: JsonObject(); val q = s.obj("charge") ?: JsonObject()
-                VehicleState(readings, v.bool("awake"), v.bool("parked"), stamp(v),
-                    Climate(c.optionalString("state")?.takeIf { it in setOf("on", "off") } ?: "unknown", c.optionalLong("rev"), stamp(c)),
-                    Charge(q.optionalString("state")?.takeIf { it in setOf("charging", "waiting", "complete", "disconnected", "fault") } ?: "unknown",
-                        q.optionalString("mode")?.takeIf { it in setOf("immediate", "deferred") } ?: "unknown", q.optionalLong("rev"), q.bool("connected"),
-                        q.number("power_kw", 0.0..1000.0), q.number("remaining_min", 0.0..100_000.0), q.optionalString("start_local"), stamp(q),
-                        q.optionalLong("mode_age_ms")?.let { Stamp(it, receivedMs, roundTripMs) } ?: stamp(q), q.bool("schedule_available"),
-                        q.optionalLong("remaining_age_ms")?.let { Stamp(it, receivedMs, roundTripMs) } ?: stamp(q)),
-                    s.obj("bsi")?.let { BsiStatus(it.optionalLong("power_management")?.takeIf { phase -> phase in 0L..4L }?.toInt(), stamp(it)) })
+                val readings = metrics.mapNotNull { (key, range) -> if(s.has(key))key to reading(s.get(key),range) else null }.toMap()
+                val v = s.observedObject("vehicle") ?: JsonObject(); val c = s.observedObject("climate") ?: JsonObject(); val q = s.observedObject("charge") ?: JsonObject()
+                VehicleState(readings, v.observedBool("awake"), v.observedBool("parked"), stamp(v),
+                    Climate(c.observedString("state")?.takeIf { it in setOf("on", "off") } ?: "unknown", c.observedLong("rev"), stamp(c)),
+                    Charge(q.observedString("state")?.takeIf { it in setOf("charging", "waiting", "complete", "disconnected", "fault") } ?: "unknown",
+                        q.observedString("mode")?.takeIf { it in setOf("immediate", "deferred") } ?: "unknown", q.observedLong("rev"), q.observedBool("connected"),
+                        q.observedNumber("power_kw", 0.0..1000.0), q.observedNumber("remaining_min", 0.0..100_000.0), q.observedString("start_local"), stamp(q),
+                        fieldStamp(q,"mode_age_ms"), q.observedBool("schedule_available"),
+                        fieldStamp(q,"remaining_age_ms")),
+                    s.observedObject("bsi")?.let { BsiStatus(it.observedLong("power_management")?.takeIf { phase -> phase in 0L..4L }?.toInt(), stamp(it)) })
             }
-            val details = root.obj("details")?.let { d ->
-                val b = d.obj("body")
+            val details = section("details") { d ->
+                val b = d.observedObject("body")
                 val body = b?.let {
-                    val open = it.optionalLong("open_mask")?.takeIf { m -> m in 0..31 }?.toInt()
-                    val known = if (open == null) 0 else it.optionalLong("known_mask")?.takeIf { m -> m in 0..31 }?.toInt() ?: 0
+                    val open = it.observedLong("open_mask")?.takeIf { m -> m in 0..31 }?.toInt()
+                    val known = if (open == null) 0 else it.observedLong("known_mask")?.takeIf { m -> m in 0..31 }?.toInt() ?: 0
                     BodyStatus((open ?: 0) and known, known, stamp(it),
-                        it.optionalLong("locking_state")?.takeIf { n -> n in 1..6 }?.toInt(),
-                        Stamp(it.optionalLong("lock_age_ms"), receivedMs, roundTripMs))
+                        it.observedLong("locking_state")?.takeIf { n -> n in 1..6 }?.toInt(),
+                        Stamp(it.observedLong("lock_age_ms"), receivedMs, roundTripMs))
                 }
-                val t = d.obj("trips") ?: JsonObject()
+                val t = d.observedObject("trips") ?: JsonObject()
                 val ranges = mapOf("avg1" to (0.0..50.0), "avg2" to (0.0..50.0), "instant" to (0.0..50.0),
                     "distance1" to (0.0..65534.0), "distance2" to (0.0..65534.0),
-                    "speed1" to (0.0..254.0), "speed2" to (0.0..254.0))
-                val trips = ranges.mapNotNull { (key, range) -> t.obj(key)?.let { key to Reading(it.number("value", range), stamp(it)) } }.toMap()
-                val historyStamp = Stamp(t.optionalLong("history_age_ms"), receivedMs, roundTripMs)
-                val history = t.array("history")?.let { a ->
-                    require(a.size() == 6) { "Expected six consumption slots" }
-                    a.map { v ->
-                        val value = if (v.isJsonNull) null else {
-                            require(v.isJsonPrimitive && v.asJsonPrimitive.isNumber)
-                            v.asDouble.takeIf { n -> n.isFinite() && n in 0.0..50.0 }
-                        }
-                        Reading(value, historyStamp)
-                    }
-                } ?: emptyList()
+                    "speed1" to (0.0..254.0), "speed2" to (0.0..254.0), "odometer" to (0.0..10_000_000.0))
+                val trips = ranges.mapNotNull { (key, range) -> if(t.has(key))key to reading(t.get(key),range) else null }.toMap()
+                val historyStamp = Stamp(t.observedLong("history_age_ms"), receivedMs, roundTripMs)
+                val history = if(t.has("history")) List(6) { index ->
+                    val value=t.observedArray("history")?.getOrNull(index)
+                    Reading(observation { value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+                        ?.asDouble?.takeIf { it.isFinite() && it in 0.0..50.0 } },historyStamp)
+                } else emptyList()
                 VehicleDetails(body, trips, history)
             }
-            val programs = root.obj("programs")?.let { p ->
-                val slots = requireNotNull(p.array("slots")) { "Missing program slots" }
-                require(slots.size() == 4) { "Expected four preconditioning slots" }
-                ClimatePrograms(slots.map { v ->
-                    val slot = v.asJsonObject
-                    ClimateProgram(slot.optionalLong("raw")?.takeIf { it in 0..0xFFFFFF }?.toInt(), stamp(slot))
-                }, p.optionalLong("rev"))
+            val programs = section("programs") { p ->
+                val slots=p.observedArray("slots")
+                ClimatePrograms(List(4) { index ->
+                    val slot=slots?.getOrNull(index)?.takeIf { it.isJsonObject }?.asJsonObject
+                    ClimateProgram(slot?.observedLong("raw")?.takeIf { it in 0..0xFFFFFF }?.toInt(),
+                        slot?.let(stamp) ?: Stamp(null,receivedMs,roundTripMs))
+                },p.observedLong("rev"))
             }
-            val autoRefresh = root.obj("auto_refresh")?.let { a ->
+            val autoRefresh = section("auto_refresh") { a ->
                 val settings = AutoRefreshSettings(a.long("rev"), requireNotNull(a.bool("enabled")),
                     a.long("standby_min").also { require(it in 1..1440) }.toInt(),
                     a.long("charging_min").also { require(it in 1..1440) }.toInt(),
@@ -167,24 +184,26 @@ object Protocol {
                     a.string("state"), a.long("remaining_ms"), a.long("request_count"),
                     a.optionalString("charge_limit_state") ?: "disabled", a.optionalLong("charge_limit_last_result") ?: 0)
             }
-            val lowPower = root.obj("low_power")?.let { p ->
+            val lowPower = section("low_power") { p ->
                 val settings=LowPowerSettings(p.long("rev"),requireNotNull(p.bool("enabled")),p.long("idle_hours").also { require(it in 1..720) }.toInt())
                 require(settings.valid()) { "Invalid low-power settings" }
                 LowPowerStatus(settings,requireNotNull(p.bool("capable")),requireNotNull(p.bool("config_valid")),p.string("state"),
                     p.optionalLong("remaining_s")?.also { require(it in 0..2592000) },receivedMs,
                     p.number("last_error",-2147483648.0..2147483647.0)?.toLong() ?: 0)
             }
-            val chargeSchedule = root.obj("charge_schedule")?.let { p ->
+            val chargeSchedule = section("charge_schedule") { p ->
                 val settings = ChargeScheduleSettings.parse(p)
-                val clock = requireNotNull(p.obj("clock"))
-                val local = clock.optionalString("local")
-                val next = p.optionalString("next_local")?.also { java.time.LocalDateTime.parse(it) }
+                val clock=p.observedObject("clock") ?: JsonObject()
+                val second=if(clock.has("second"))clock.observedLong("second")?.takeIf {it in 0..59}?.toInt() else 0
+                val age=clock.observedLong("age_ms")
+                val local=observation {clock.optionalString("local")?.also {java.time.LocalDateTime.parse(it)}}
+                    .takeIf {second!=null && !(clock.value("age_ms")!=null && age==null)}
+                val next=observation {p.optionalString("next_local")?.also {java.time.LocalDateTime.parse(it)}}
                 ChargeScheduleStatus(settings,p.string("state"),requireNotNull(p.bool("active")),next,
                     (p.optionalLong("last_result") ?: 0).also { require(it in 0..Int.MAX_VALUE.toLong()) }.toInt(),
-                    VehicleClock(local,(clock.optionalLong("second") ?: 0).also { require(it in 0..59) }.toInt(),
-                        clock.optionalLong("age_ms"),receivedMs))
+                    VehicleClock(local,second ?: 0,age,receivedMs))
             }
-            val elm = root.obj("elm327")?.let { e ->
+            val elm = section("elm327") { e ->
                 fun adapter(address: String, type: String, rssi: Int? = null): ObdAdapter {
                     require(Regex("(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}").matches(address))
                     require(type in setOf("public", "random"))
@@ -205,31 +224,47 @@ object Protocol {
                     e.long("completed").also { require(it in 0..Int.MAX_VALUE.toLong()) },
                     e.long("operation").also { require(it in 0..5) { "Unsupported ELM operation: $it" } }.toInt(), e.long("result").also { require(it in 0..12) }.toInt(), found)
             }
-            val obd = root.obj("obd")?.let { o ->
+            val obd = section("obd") { o ->
                 require(o.long("pages") == ObdFields.PAGES.toLong())
                 val page = o.long("page").also { require(it in 0L until ObdFields.PAGES.toLong()) }.toInt()
                 val allowed = ObdFields.all.drop(page * 6).take(6).associateBy { it.key }
-                val readings = requireNotNull(o.obj("readings")).entrySet().associate { (key,value) ->
-                    val field = requireNotNull(allowed[key]) { "Unexpected OBD field" }
-                    val reading = value.asJsonObject
-                    key to Reading(reading.number("value",field.range), stamp(reading))
-                }
-                require(readings.keys == allowed.keys) { "Incomplete OBD page" }
+                val values=o.observedObject("readings")
+                val readings=allowed.mapValues { (key,field) -> reading(values?.get(key),field.range) }
                 ObdPage(page,readings)
             }
-            val command = root.obj("command")?.let { c ->
+            val command = section("command") { c ->
                 val phase = c.string("phase").also { require(it in setOf("accepted", "executing", "succeeded", "rejected", "failed", "unknown")) }
                 val correlation = c.optionalLong("correlation_id")?.let { Correlation(c.string("client_session"), it) }
                 require(correlation != null || c.value("client_session") == null)
-                val preconditioningFeedback = c.optionalLong("preconditioning_feedback")?.also { require(it in 0..15) }?.toInt()
+                val preconditioningFeedback = c.observedLong("preconditioning_feedback")?.takeIf { it in 0..15 }?.toInt()
                 CommandResult(c.string("id").also { require(idPattern.matches(it)) }, c.long("revision"), phase, c.errorCode("error"), c.optionalString("reason"), correlation, preconditioningFeedback)
             }
             val correlationId = root.optionalLong("correlation_id")?.also { require(it in 1..0xffff_ffffL) }
-            val wifiAp = root.obj("wifi_ap")?.let { a ->
+            val wifiAp = section("wifi_ap") { a ->
                 GatewayApSettings(a.long("rev"), requireNotNull(a.bool("enabled")), requireNotNull(a.bool("auto_off")),
                     a.string("ssid"), a.string("password")).also { require(it.valid()) { "Invalid access point settings" } }
             }
-            return Status(gw, boot, reply, seq, now, info, state, command, root.errorCode("error"), receivedMs, roundTripMs, details, programs, autoRefresh, correlationId, lowPower, chargeSchedule, elm, obd, wifiAp)
+            val energy = section("energy") { e ->
+                if(!e.has("sequence"))return@section null
+                fun total(key: String,signed: Boolean=false): Long? = observation {
+                    (if(signed)e.signedLong(key) else e.long(key)).also {
+                        require(it in (if(signed)-9_007_199_254_740_991L else 0L)..9_007_199_254_740_991L)
+                    }
+                }
+                val rawValues=e.observedArray("raw")
+                val raw=List(5) { index -> observation {
+                    val value=requireNotNull(rawValues?.getOrNull(index))
+                    require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber && integer.matches(value.asString))
+                    value.asString.toInt().also { require(it in 0..when(index) {3->255;4->1023;else->127}) }
+                } }
+                EnergySample(e.long("sequence").also { require(it in 2..Int.MAX_VALUE && it%2==0L) },
+                    e.long("epoch").also { require(it in 1..0xffff_ffffL) },e.observedBool("continuous"),
+                    total("used_wh"),total("recovered_wh"),total("balance_wh",true),raw,stamp(e),
+                    e.observedNumber("odometer_km",0.0..10_000_000.0)?.let {
+                        Reading(it,Stamp(e.observedLong("odometer_age_ms"),receivedMs,roundTripMs))
+                    })
+            }
+            return Status(gw, boot, reply, seq, now, info, state, command, observation { root.errorCode("error") } ?: root.value("error")?.let { "invalid_gateway_error" }, receivedMs, roundTripMs, details, programs, autoRefresh, correlationId, lowPower, chargeSchedule, elm, obd, wifiAp,energy,invalidSections)
         } catch (error: Exception) {
             if (error is ProtocolException) throw error
             throw ProtocolException("Invalid gateway response: ${error.message?.take(140) ?: "JSON error"}")
@@ -252,9 +287,21 @@ object Protocol {
             else -> throw IllegalArgumentException("Unexpected JSON token")
         }
     }
+    private inline fun <T> observation(parse: ()->T): T? = try { parse() } catch (_: Exception) { null }
+    private fun JsonArray.getOrNull(index: Int): JsonElement? = if(index<size())get(index) else null
+    private fun JsonObject.observedLong(name: String)=observation { optionalLong(name) }
+    private fun JsonObject.observedString(name: String)=observation { optionalString(name) }
+    private fun JsonObject.observedBool(name: String)=observation { bool(name) }
+    private fun JsonObject.observedNumber(name: String,range: ClosedFloatingPointRange<Double>)=observation { number(name,range) }
+    private fun JsonObject.observedObject(name: String)=observation { obj(name) }
+    private fun JsonObject.observedArray(name: String)=observation { array(name) }
     private fun JsonObject.value(name: String) = get(name)?.takeUnless { it.isJsonNull }
     private fun JsonObject.string(name: String): String = optionalString(name) ?: throw IllegalArgumentException("Missing $name")
     private fun JsonObject.optionalString(name: String): String? = value(name)?.let { require(it.isJsonPrimitive && it.asJsonPrimitive.isString); it.asString }
+    private fun JsonObject.signedLong(name: String): Long = requireNotNull(value(name)) { "Missing $name" }.let {
+        require(it.isJsonPrimitive && it.asJsonPrimitive.isNumber && signedInteger.matches(it.asString))
+        it.asString.toLong()
+    }
     private fun JsonObject.long(name: String) = optionalLong(name) ?: throw IllegalArgumentException("Missing $name")
     private fun JsonObject.optionalLong(name: String): Long? = value(name)?.let { require(it.isJsonPrimitive && it.asJsonPrimitive.isNumber && integer.matches(it.asString)); it.asString.toLong() }
     private fun JsonObject.bool(name: String): Boolean? = value(name)?.let { require(it.isJsonPrimitive && it.asJsonPrimitive.isBoolean); it.asBoolean }
@@ -271,6 +318,7 @@ object Protocol {
 
 /** Snapshot order and command-result order are intentionally independent. */
 class StatusTracker {
+    var energy: EnergySample? = null; private set
     var boot: String? = null; private set
     private var seq = -1L
     var snapshot: VehicleState? = null; private set
@@ -283,9 +331,14 @@ class StatusTracker {
     var elm: ElmStatus? = null; private set
     var obd: Map<String, Reading> = emptyMap(); private set
     fun accept(status: Status): Boolean {
-        if (boot != status.boot) { boot = status.boot; seq = -1; snapshot = null; details = null; programs = null; autoRefresh = null; lowPower = null; chargeSchedule = null; elm = null; wifiAp = null; obd = emptyMap() }
+        if (boot != status.boot) { boot = status.boot; seq = -1; snapshot = null; details = null; programs = null; autoRefresh = null; lowPower = null; chargeSchedule = null; elm = null; wifiAp = null; obd = emptyMap(); energy = null }
         if (status.seq <= seq) return false
         seq = status.seq
+        status.invalidSections.forEach { section -> when(section) {
+            "state" -> snapshot=null; "details" -> details=null; "programs" -> programs=null
+            "auto_refresh" -> autoRefresh=null; "low_power" -> lowPower=null; "charge_schedule" -> chargeSchedule=null
+            "elm327" -> elm=null; "wifi_ap" -> wifiAp=null; "energy" -> energy=null; "obd" -> obd=emptyMap()
+        } }
         status.state?.let { snapshot = it }
         status.details?.let { details = it }
         status.programs?.let { programs = it }
@@ -295,6 +348,7 @@ class StatusTracker {
         status.elm?.let { elm = it }
         status.wifiAp?.let { wifiAp = it }
         status.obd?.let { obd = obd + it.readings }
+        status.energy?.let { energy=it }
         return true
     }
 }

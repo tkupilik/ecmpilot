@@ -34,7 +34,7 @@ See the **[full screenshot gallery](docs/screenshots/README.md)** for charging, 
 - **Trips & consumption:** Trip 1/2, electric consumption and six vehicle history slots. History slot duration/order is still under investigation.
 - **Vehicle details:** INFO CAN measurements, 27 HSCAN/OBD readings grouped by battery, powertrain and heating/cooling, and connection diagnostics.
 - **Gateway settings:** automatic vehicle refresh intervals and a minimum 12 V SOC, followed by automatic deep sleep and Charge limit. These features run on the gateway even when the phone app is closed.
-- **Dashboard:** two configurable pages of up to eight INFO/OBD values, with a shared phone/Android Auto renderer. AA is available in private test builds; [setup and limits](docs/dashboard.md).
+- **Dashboard:** fixed Overview / Consumption / HVAC tabs, up to ten Overview values, a persistent distance-based consumption chart and an HVAC air-path view. The phone and Android Auto share one renderer. AA is available in private test builds; [setup and limits](docs/dashboard.md).
 - **Gateway → OBD adapter:** scan for compatible BLE ELM327 adapters and save one on the gateway. [Adapter support and HSCAN observations](docs/gateway-obd.md).
 
 The gateway advertises its available fields and operations; unsupported functions stay unavailable. Reported preconditioning status is vehicle feedback, not independent measurement of heat or airflow. Some body/trip mappings and program writes still need further vehicle validation.
@@ -158,7 +158,7 @@ version control.
 | --- | --- |
 | [Screenshots](docs/screenshots/README.md) | Real-phone live and demo gallery; reproducible capture procedure |
 | [Screen/data guide](docs/home-screens.md) | Vehicle screens, data availability and freshness |
-| [Dashboard / Android Auto](docs/dashboard.md) | Two display pages, live data sessions and private AA test builds |
+| [Dashboard / Android Auto](docs/dashboard.md) | Overview, consumption history, HVAC, live data sessions and private AA test builds |
 | [Connections and OBD adapter](docs/gateway-obd.md) | Phone/GW/ELM roles, Bluetooth setup and extra HSCAN readings |
 | [Vehicle refresh](docs/vehicle-refresh.md) | Passive connection versus explicit vehicle action |
 | [Automatic refresh](docs/auto-refresh.md) | Gateway timer configuration and Charge limit |

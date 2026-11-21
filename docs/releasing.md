@@ -105,8 +105,23 @@ its settings and runtime permissions are separate.
 
 The **carTest** variant includes the private AA dashboard, retains Play package
 `cz.ecmpilot` and uses the existing upload key. Its first test bundle uses version
-code **4**, following public release code 3. The current bundle is code **5**,
-version name **0.3.0-aa-test**, and fixes reconnects caused by live OBD status.
+code **4**, following public release code 3. The current bundle is code **12**,
+version name **0.3.0-aa-test**. It includes the ten-value Overview, HVAC view,
+persistent system tabs and the new energy-based Trip / Distance / History views.
+It replaces the instantaneous-consumption chart and six-slot range estimate.
+New energy recording requires the accompanying energy-meter GW firmware;
+older GW firmware keeps its existing observations but supplies no energy meter.
+Code 12 isolates invalid telemetry per reading, retains valid neighbouring
+values and prevents malformed optional sections from interrupting gateway polling.
+It supersedes code 11. Code 11 fixes signed Net parsing: a negative balance no longer rejects a gateway
+response, interrupts polling or hides HSCAN readings. Code 10 is superseded.
+Code 10 introduced the following changes: it corrects Net to use the signed bidirectional first battery counter and
+uses the full modulo range of the monotonic Used/Recovered counters. It needs
+the matching corrected GW energy-meter firmware. It also adds the 10 km smoothed
+history, shared range panel, 100/200 km controls, animated swipes, view dots,
+Consumption-button cycling and colored Overview values. Original raw observations
+and historical summaries are retained. Code 9 is the earlier energy-meter build;
+code 7 is the earlier dashboard-layout build.
 Build it with:
 
 ```powershell

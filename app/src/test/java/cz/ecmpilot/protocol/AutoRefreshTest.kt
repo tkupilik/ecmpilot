@@ -25,7 +25,8 @@ class AutoRefreshTest {
             settings.replace("\"charging_min\":5", "\"charging_min\":1441"),
             settings.replace("\"min_aux_soc_pct\":50", "\"min_aux_soc_pct\":101"),
             settings.replace("\"enabled\":false", "\"enabled\":0"))) {
-            try { Protocol.parse(packet(text).toByteArray(), 1000, 0); fail(text) } catch (_: ProtocolException) { }
+            val status=Protocol.parse(packet(text).toByteArray(),1000,0)
+            assertNull(status.autoRefresh);assertTrue("auto_refresh" in status.invalidSections)
         }
     }
     @Test fun demoSettingsSaveDoesNotCreateVehicleCommandAndConflictingEditorsCannotOverwrite() = runBlocking {

@@ -44,8 +44,9 @@ class PreconditioningErrorTest {
     }
     @Test fun rejectsMalformedFeedback() {
         for (code in listOf(JsonPrimitive(-1), JsonPrimitive(16), JsonPrimitive(4.5), JsonPrimitive("4"), JsonPrimitive(true))) {
-            try { Protocol.parse(envelope(code), 1000, 0); fail("Accepted $code") }
-            catch (_: ProtocolException) { }
+            val command=Protocol.parse(envelope(code),1000,0).command!!
+            assertNull(command.preconditioningFeedback)
+            assertEquals("failed",command.phase)
         }
     }
     @Test fun timeoutExplainsMissingWakeOrReplyInsteadOfVehicleRefusal() {

@@ -148,6 +148,7 @@ data class PilotState(
     val elmError: String? = null,
     val elmMessage: String? = null,
     val obd: Map<String, Reading> = emptyMap(),
+    val energy: EnergySample? = null,
 ) {
     val connectionPermitted get() = permissionGranted || bluetoothPermissionGranted
     val readOnly get() = settings.source == Source.UDP && !settings.allowLabControls

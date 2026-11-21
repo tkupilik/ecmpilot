@@ -7,7 +7,7 @@ data class TileBounds(val left: Float, val top: Float, val right: Float, val bot
 object DashboardLayout {
     fun tiles(width: Float, height: Float, count: Int, gap: Float): List<TileBounds> {
         if (width <= 0 || height <= 0 || count <= 0) return emptyList()
-        val columns = minOf(count, if (width / height >= 1.3f) 4 else 2)
+        val columns = minOf(count, if (width / height >= 1.3f) 5 else 2)
         val rows = (count + columns - 1) / columns
         val spacing = gap.coerceIn(0f, minOf(width / (columns * 3), height / (rows * 3)))
         val tileWidth = (width - spacing * (columns - 1)) / columns

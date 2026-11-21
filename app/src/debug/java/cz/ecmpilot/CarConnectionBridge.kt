@@ -10,6 +10,7 @@ object CarConnectionBridge {
         connection = CarConnection(app).also { car ->
             car.type.observeForever { type ->
                 val active=type == CarConnection.CONNECTION_TYPE_PROJECTION
+                app.dashboardHistory.setAaConnected(active)
                 app.repository.setConsumer("android-auto",active)
                 cz.ecmpilot.car.AaSessionService.connected(app,active)
             }

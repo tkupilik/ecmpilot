@@ -37,6 +37,13 @@ class VehicleDetailsTest {
     @Test fun oldGatewayMayOmitAllDetails() {
         assertNull(Protocol.parse(packet("\"error\":null").toByteArray(), 1000, 0).details)
     }
+    @Test fun preciseOdometerArrivesWithItsOwnSourceAgeWithoutChangingBaseState() {
+        val body=""""details":{"trips":{"odometer":{"value":12345.6,"age_ms":321},"instant":{"value":18.0,"age_ms":100}}}"""
+        val d=Protocol.parse(packet(body).toByteArray(),1000,10).details!!
+        assertEquals(12345.6,d.trips.getValue("odometer").value!!,.00001)
+        assertEquals(1331L,d.trips.getValue("odometer").stamp.age(2000))
+        assertEquals(1110L,d.trips.getValue("instant").stamp.age(2000))
+    }
 
     @Test fun invalidOpenMaskCannotReportEveryDoorClosed() {
         for (value in listOf("null", "32")) {

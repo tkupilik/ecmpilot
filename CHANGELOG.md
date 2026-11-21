@@ -4,6 +4,33 @@ Notable changes to eCMPilot will be documented here.
 
 ## [Unreleased]
 
+- Isolate invalid telemetry per signal across INFO CAN, OBD, history slots and energy totals. Preserve other data in the packet, replace invalid cached readings with unknown values and keep the previous usable energy baseline. Prepare private Play AA test bundle version code 12.
+
+- Fix signed Net energy parsing: a valid negative balance (observed as -2 Wh) previously rejected the whole response, caused reconnects and prevented HSCAN observations from loading. Prepare private Play AA test bundle version code 11. Other integer fields keep their unsigned validation.
+
+- Prepare private Android Auto Play bundle version code 10 with the corrected bidirectional Net meter, smoothed history, animated swipe navigation and colored Overview. Keep the existing package and upload key; use the matching corrected GW firmware.
+
+- Restore Android Dash-style Overview accents: lavender energy/consumption, mint temperatures, light-blue other values and short matching tile marks; stale readings remain grey.
+
+- Animate Consumption swipes: content follows the drag, previews the adjacent view and settles in 220 ms, while the range panel and position dots stay fixed.
+
+- Replace the internal Trip / Distance / History tab bar with three small position dots below the content. Repeated presses of the main Consumption button cycle through those views; entering from another tab preserves the last view.
+
+- Correct the 0x3A8 energy mapping: signed bidirectional first counter for Net, full-range monotonic second/third counters for Used/Recovered. Use Net for consumption and range, hide Untracked, and label distance as Trip. Preserve original historical bins and raw logs while converting legacy summaries to gross minus recovered.
+- Smooth the plotted consumption over a trailing distance-weighted 10 km window, with a green/cyan curve and gradient fill. Keep a shared range/remaining-energy panel in Trip, Distance and History, with larger 100/200 km controls below it. Add horizontal swipe switching between Consumption views on the phone and compatible AA hosts.
+
+- Remove energy sample-age rejection and preserve the previous observation through cached polls and transport outages. Prepare private AA Play bundle version code 9 for the matching GW modulo accumulator.
+
+- Prepare private AA Play bundle version code 8 with the energy-based Trip / Distance / History views and raw energy CSV export. Keep the existing Play package and upload certificate; the new energy meter requires the matching GW firmware.
+
+- Use only Android Auto's system tab controls in projection, sharing a single header with the name and connection status. Remove duplicate tabs and extra top padding; showing or hiding host controls does not move the content.
+- Keep AA tabs visible on Car App API 5+ hosts and request the selected tab's dashboard color. Move distance selection out of the header; keep it only beside the Consumption graph.
+- Add fixed Overview / Consumption / HVAC tabs. Overview supports ten values and migrates the former first page.
+- Replace instantaneous-consumption sampling with extended GW energy counters and energy/distance bins. Add Trip / Distance / History views, 50 / 100 / 200 km windows, a fixed measured 50 km range baseline, Untracked residual and raw energy CSV export. Preserve the legacy archive separately.
+- Show HVAC intake temperature and airflow, evaporator actual/target and heater-water actual/target. Exclude unsupported compressor current and default-like coolant measurements; retain unknown equipment/valve states for later diagnostics.
+- Add phone preview controls and Android Auto touch/host actions without changing UDP/BLE selection or introducing UDS requests.
+- Prepare the approved dashboard as private AA test bundle version code 7 on the existing Play package and upload key, superseding the earlier code 6 artifact.
+
 - Move Dashboard to the bottom of the Home menu. Add gateway-owned Wi-Fi access
   point settings in Gateway: enable, network name, masked password and automatic
   shutdown when connected to Wi-Fi. Save through the active UDP/BLE transport

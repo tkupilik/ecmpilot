@@ -41,10 +41,16 @@ class ObdProtocolTest {
         val reading=packet("obd",p).obd!!.readings.getValue("current_a")
         assertNull(reading.value); assertNull(reading.stamp.age(2000))
     }
-    @Test(expected=ProtocolException::class) fun incompletePageIsRejected() {
-        val p=page(0); p.getAsJsonObject("readings").remove("current_a"); packet("obd",p)
+    @Test fun incompletePageInvalidatesTheMissingSignalOnly() {
+        val p=page(0);p.getAsJsonObject("readings").remove("current_a")
+        val readings=packet("obd",p).obd!!.readings
+        assertNull(readings.getValue("current_a").value)
+        assertNotNull(readings.getValue("soc_pct").value)
     }
-    @Test(expected=ProtocolException::class) fun unknownPageIsRejected() { packet("obd",page(5)) }
+    @Test fun unknownPageInvalidatesOnlyTheObdSection() {
+        val status=packet("obd",page(5))
+        assertNull(status.obd);assertTrue("obd" in status.invalidSections)
+    }
     @Test fun scanSaveAndRetriesInDemoNeverIssueVehicleActions() = runBlocking {
         var now=1000L
         val demo=DemoConnection(DemoScene.ASLEEP) {now}
@@ -70,12 +76,13 @@ class ObdProtocolTest {
             assertEquals(n,sample.obd!!.page)
         }
     }
-    @Test(expected=ProtocolException::class) fun invalidScanAddressTypeIsRejected() {
-        packet("elm327",JsonObject().apply {
+    @Test fun invalidScanAddressTypeCannotInvalidateThePacket() {
+        val status=packet("elm327",JsonObject().apply {
             addProperty("address",""); addProperty("address_type","public"); addProperty("rev",1); addProperty("busy",false)
             addProperty("generation",1); addProperty("completed",1); addProperty("operation",1); addProperty("result",2)
             add("scan",JsonArray().apply {add(JsonArray().apply {add("00:10:CC:4F:36:03"); add(2); add(-60)})})
         })
+        assertNull(status.elm);assertTrue("elm327" in status.invalidSections)
     }
 
     private fun liveStatus(operation: Int = 5) = JsonObject().apply {
@@ -96,7 +103,8 @@ class ObdProtocolTest {
         assertEquals(6, tracker.obd.size)
         assertEquals(5, tracker.elm!!.operation)
     }
-    @Test(expected=ProtocolException::class) fun unknownElmOperationIsRejected() {
-        packet("elm327", liveStatus(operation = 6))
+    @Test fun unknownElmOperationInvalidatesOnlyElmStatus() {
+        val status=packet("elm327",liveStatus(operation=6))
+        assertNull(status.elm);assertTrue("elm327" in status.invalidSections)
     }
 }

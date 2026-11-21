@@ -279,8 +279,8 @@ class PilotRepository(private val context: Context) {
                 lastReplyMs = clock()
                 failures = 0
                 updateState { it.copy(connected = true, connecting = false, gatewayId = response.gw, boot = response.boot, gatewayAddress = gateway.addressLabel,
-                    info = response.info ?: if (previousBoot != null && previousBoot != response.boot) null else it.info,
-                    vehicle = tracker.snapshot, details = tracker.details, programs = tracker.programs, autoRefresh = tracker.autoRefresh, lowPower = tracker.lowPower, chargeSchedule = tracker.chargeSchedule, elm = tracker.elm, obd = tracker.obd, wifiAp = tracker.wifiAp,
+                    info = response.info ?: if ("info" in response.invalidSections || (previousBoot != null && previousBoot != response.boot)) null else it.info,
+                    vehicle = tracker.snapshot, details = tracker.details, programs = tracker.programs, autoRefresh = tracker.autoRefresh, lowPower = tracker.lowPower, chargeSchedule = tracker.chargeSchedule, elm = tracker.elm, obd = tracker.obd, wifiAp = tracker.wifiAp, energy=tracker.energy,
                     elmError = if (previousBoot != null && previousBoot != response.boot) null else it.elmError,
                     elmMessage = if (previousBoot != null && previousBoot != response.boot) null else it.elmMessage, error = null, nowMs = clock()) }
                 val current = state.value.command
@@ -424,6 +424,9 @@ class PilotRepository(private val context: Context) {
             }
             suspend fun observations(refreshCommand: Boolean) {
                 var extrasOk = true
+                if ("energy_meter" in (state.value.info?.fields ?: emptySet())) {
+                    if (read(Protocol.request(store.clientId,"energy.get",identity,boot))==null) extrasOk=false
+                }
                 if ("wifi_ap" in (state.value.info?.fields ?: emptySet()) && (refreshCommand || clock() - lastApMs >= 5000)) {
                     if (read(Protocol.request(store.clientId, "wifi_ap.get", identity, boot)) == null) extrasOk = false
                     lastApMs = clock()

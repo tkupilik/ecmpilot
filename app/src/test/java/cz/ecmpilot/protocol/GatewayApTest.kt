@@ -37,8 +37,9 @@ class GatewayApTest {
         val status = packet(initial.args(), 1, "1".repeat(32)).copy(wifiAp = null)
         assertTrue(tracker.accept(status)); assertNull(tracker.wifiAp)
     }
-    @Test(expected = ProtocolException::class) fun nonBooleanEnabledIsRejected() {
-        packet(initial.args().apply { addProperty("enabled", 1) })
+    @Test fun invalidEnabledInvalidatesOnlyTheSettings() {
+        val status=packet(initial.args().apply { addProperty("enabled",1) })
+        assertNull(status.wifiAp);assertTrue("wifi_ap" in status.invalidSections)
     }
     @Test fun demoSaveRetryConflictAndBootFenceNeverWakeVehicle() = runBlocking {
         val demo = DemoConnection(DemoScene.ASLEEP) { 1000L }

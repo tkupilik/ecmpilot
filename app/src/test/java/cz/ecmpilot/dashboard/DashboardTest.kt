@@ -8,18 +8,18 @@ class DashboardTest {
     @Test fun restoreFiltersUnknownAndDuplicateValuesAndCapsEachPage() {
         val ids=DashboardCatalog.all.map { it.id }
         val restored=DashboardPages.restore(listOf(listOf("unknown",ids[0],ids[0])+ids,null))
-        assertEquals(8,restored[0].size);assertEquals(restored[0].distinct(),restored[0])
-        assertEquals(DashboardCatalog.defaults[1],restored[1])
+        assertEquals(10,restored[0].size);assertEquals(restored[0].distinct(),restored[0])
+        assertEquals(1,restored.size)
         assertEquals(ids.size,ids.distinct().size)
     }
     @Test fun pagesCannotBeEmptyAndSelectionAndOrderAreIndependent() {
         val first=DashboardCatalog.defaults[0].first()
-        var pages=listOf(listOf(first),DashboardCatalog.defaults[1])
+        var pages=listOf(listOf(first))
         assertEquals(pages,DashboardPages.select(pages,0,first,false))
         val another=DashboardCatalog.defaults[0][1]
         pages=DashboardPages.select(pages,0,another,true)
         assertEquals(listOf(another,first),DashboardPages.move(pages,0,another,-1)[0])
-        assertEquals(DashboardCatalog.defaults[1],pages[1])
+        assertEquals(pages,DashboardPages.select(pages,1,another,true))
     }
     private fun state(now: Long=1000, connected: Boolean=true): PilotState {
         val stamp=Stamp(0,1000)
@@ -43,9 +43,19 @@ class DashboardTest {
     }
     @Test fun geometryFitsFullAndSplitDisplays() {
         for (width in listOf(320f,800f)) {
-            val tiles=DashboardLayout.tiles(width,400f,8,10f)
-            assertEquals(8,tiles.size)
+            val tiles=DashboardLayout.tiles(width,400f,10,10f)
+            assertEquals(10,tiles.size)
             assertTrue(tiles.all { it.left>=0 && it.top>=0 && it.right<=width+.01f && it.bottom<=400.01f })
         }
+        assertEquals(2,DashboardLayout.tiles(800f,400f,10,10f).map { it.top }.distinct().size)
+    }
+    @Test fun hvacDoesNotPresentUnsupportedFieldsOrGuessOperatingMode() {
+        val snapshot=DashboardCatalog.snapshot(state(),DashboardCatalog.defaults[0])
+        assertNull(snapshot.hvac!!.mode)
+        assertTrue(snapshot.hvac.equipment.isEmpty())
+        assertEquals(setOf("hvac_upstream_c","airflow_gps","evaporator_c","evaporator_setpoint_c","heater_outlet_c","heater_setpoint_c"),snapshot.hvac.readings.keys)
+        assertFalse("obd.compressor_current_a" in DashboardCatalog.byId)
+        assertFalse("obd.coolant_c" in DashboardCatalog.byId)
+        assertFalse("obd.short_loop_c" in DashboardCatalog.byId)
     }
 }

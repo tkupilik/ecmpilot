@@ -1,20 +1,20 @@
 package cz.ecmpilot.car
 
+import android.graphics.Color
 import androidx.car.app.*
 import androidx.car.app.model.*
 import androidx.car.app.navigation.model.NavigationTemplate
-import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import cz.ecmpilot.PilotApplication
-import cz.ecmpilot.R
 import cz.ecmpilot.dashboard.DashboardCatalog
+import cz.ecmpilot.dashboard.DashboardTabs
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.combine
 
 class DashboardCarScreen(context: CarContext) : Screen(context) {
     private val app = context.applicationContext as PilotApplication
-    private val renderer = DashboardSurfaceRenderer()
+    private val renderer = DashboardSurfaceRenderer { app.dashboard.activate(it,car=true) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var updates: Job? = null
     private var lastPage = -1
@@ -24,10 +24,12 @@ class DashboardCarScreen(context: CarContext) : Screen(context) {
             override fun onStart(owner: LifecycleOwner) {
                 app.repository.setConsumer("car-screen", true)
                 updates = scope.launch {
-                    combine(app.repository.state, app.dashboard.state) { state, display -> state to display }
-                        .collect { (state, display) ->
-                            renderer.update(DashboardCatalog.snapshot(state, display.pages[display.carPage]), display.textScale, display.carPage, display.smallTextScale)
-                            if (lastPage != display.carPage) { lastPage = display.carPage; invalidate() }
+                    combine(app.repository.state, app.dashboard.state, app.dashboardHistory.points,app.dashboardHistory.trip) { state,display,history,trip -> DashboardCatalog.snapshot(state,display.pages[0],history,trip) to display }
+                        .collect { (snapshot,display) ->
+                            renderer.update(snapshot, display.textScale, display.carPage, display.smallTextScale,display.distanceKm,display.consumptionView)
+                            if (lastPage != display.carPage) {
+                                lastPage = display.carPage;invalidate()
+                            }
                         }
                 }
             }
@@ -36,12 +38,23 @@ class DashboardCarScreen(context: CarContext) : Screen(context) {
         })
     }
     override fun onGetTemplate(): Template {
-        val page = app.dashboard.state.value.carPage
-        val icon = if (page == 0) R.drawable.ic_next_page else R.drawable.ic_previous_page
-        val action = Action.Builder().setTitle(if (page == 0) "Page 2" else "Page 1")
-            .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext,icon)).build())
-            .setOnClickListener { app.dashboard.setPage(1-page,car=true) }
-        if (carContext.carAppApiLevel >= 4) action.setFlags(Action.FLAG_PRIMARY)
-        return NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(action.build()).build()).build()
+        val display = app.dashboard.state.value
+        val strip=ActionStrip.Builder()
+        // AA owns the only tab row, sharing the branded header with the Surface.
+        // Keep tabs visible on hosts supporting persistent actions (Car API 5+).
+        DashboardTabs.titles.forEachIndexed { index,title ->
+            val action=Action.Builder().setTitle(title).setOnClickListener {app.dashboard.activateTab(index,car=true)}
+            if(carContext.carAppApiLevel>=4) {
+                val persistent = if(carContext.carAppApiLevel>=5) Action.FLAG_IS_PERSISTENT else 0
+                val selected = index==display.carPage
+                action.setFlags(persistent or if(selected) Action.FLAG_PRIMARY else 0)
+                if(selected) action.setBackgroundColor(CarColor.createCustom(
+                    Color.rgb(41,63,86),Color.rgb(41,63,86)))
+            }
+            strip.addAction(action.build())
+        }
+        val builder=NavigationTemplate.Builder().setActionStrip(strip.build())
+        if(carContext.carAppApiLevel>=2)builder.setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
+        return builder.build()
     }
 }
