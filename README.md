@@ -12,13 +12,13 @@ The companion firmware is **`ecmpilot-gw`**, built for the **Waveshare ESP32-S3-
 
 ## A look at the app
 
-The current interface below was captured on a physical Android phone on **2026-11-11**, using the in-process demo gateway. The full gallery also retains an earlier, clearly dated live-vehicle session.
+The current live gallery was captured on a physical Android phone on **2026-11-28**, connected over Bluetooth to the gateway in the real vehicle. Demo images remain clearly labelled in the full gallery. See the separate **[Android Auto chapter](docs/android-auto.md)** for dashboard features and a Consumption demo.
 
 <table>
 <tr>
-<td align="center"><img src="docs/screenshots/demo-home-light.png" width="250" alt="Demo home with vehicle date and time"><br>Vehicle status &amp; vehicle clock · demo</td>
-<td align="center"><img src="docs/screenshots/demo-charging-schedules.png" width="250" alt="Demo high-tariff charging pause schedule"><br>Charging schedules · demo</td>
-<td align="center"><img src="docs/screenshots/demo-doors.png" width="250" alt="Demo doors and locks screen with open panels"><br>Doors &amp; locks · demo</td>
+<td align="center"><img src="docs/screenshots/live-2026-11-28-home.png" width="250" alt="Live home connected to the gateway over Bluetooth"><br>Vehicle status · live BLE</td>
+<td align="center"><img src="docs/screenshots/live-2026-11-28-obd-battery.png" width="250" alt="Live HSCAN battery measurements"><br>HSCAN battery data · live</td>
+<td align="center"><img src="docs/screenshots/live-2026-11-28-doors.png" width="250" alt="Live doors and locks status"><br>Doors &amp; locks · live</td>
 </tr>
 </table>
 
@@ -34,7 +34,8 @@ See the **[full screenshot gallery](docs/screenshots/README.md)** for charging, 
 - **Trips & consumption:** Trip 1/2, electric consumption and six vehicle history slots. History slot duration/order is still under investigation.
 - **Vehicle details:** INFO CAN measurements, 27 HSCAN/OBD readings grouped by battery, powertrain and heating/cooling, and connection diagnostics.
 - **Gateway settings:** automatic vehicle refresh intervals and a minimum 12 V SOC, followed by automatic deep sleep and Charge limit. These features run on the gateway even when the phone app is closed.
-- **Dashboard:** fixed Overview / Consumption / HVAC tabs, up to ten Overview values, a persistent distance-based consumption chart and an HVAC air-path view. The phone and Android Auto share one renderer. AA is available in private test builds; [setup and limits](docs/dashboard.md).
+- **Dashboard:** fixed Overview / Consumption / HVAC tabs, up to ten Overview values, a persistent distance-based consumption chart and an HVAC air-path view. Configure and preview the shared display on the phone; [dashboard and energy history](docs/dashboard.md).
+- **Android Auto:** display the dashboard on the car screen using the private AA test build. See the dedicated **[Android Auto chapter](docs/android-auto.md)** for features, the Consumption demo and installation.
 - **Gateway → OBD adapter:** scan for compatible BLE ELM327 adapters and save one on the gateway. [Adapter support and HSCAN observations](docs/gateway-obd.md).
 
 The gateway advertises its available fields and operations; unsupported functions stay unavailable. Reported preconditioning status is vehicle feedback, not independent measurement of heat or airflow. Some body/trip mappings and program writes still need further vehicle validation.
@@ -134,7 +135,7 @@ From the repository root on Windows:
 .\dev.ps1 install -Device YOUR_DEVICE_SERIAL
 ```
 
-Local debug installs are named **eCMPilot Dev** (`cz.ecmpilot.debug`) and can coexist with the Play app (`cz.ecmpilot`). For the private AA Play test bundle, use `dev.ps1 carTest -Offline`; see [AA build channels](docs/dashboard.md).
+Local debug installs are named **eCMPilot Dev** (`cz.ecmpilot.debug`) and can coexist with the Play app (`cz.ecmpilot`). For the private AA Play test bundle, use `dev.ps1 carTest -Offline`; see [AA build channels](docs/android-auto.md#install-and-configure).
 
 The helper finds Android Studio's JBR and the per-user Android SDK. Override `JAVA_HOME` / `ANDROID_HOME` when needed. `build` produces `app/build/outputs/apk/debug/app-debug.apk`; `check` runs JVM tests and lint. `-Offline` uses cached dependencies.
 
@@ -158,7 +159,8 @@ version control.
 | --- | --- |
 | [Screenshots](docs/screenshots/README.md) | Real-phone live and demo gallery; reproducible capture procedure |
 | [Screen/data guide](docs/home-screens.md) | Vehicle screens, data availability and freshness |
-| [Dashboard / Android Auto](docs/dashboard.md) | Overview, consumption history, HVAC, live data sessions and private AA test builds |
+| [Dashboard and consumption](docs/dashboard.md) | Phone preview, recording, distance history and range calculations |
+| [Android Auto](docs/android-auto.md) | Car-screen dashboard, Consumption demo, controls and private AA installation |
 | [Connections and OBD adapter](docs/gateway-obd.md) | Phone/GW/ELM roles, Bluetooth setup and extra HSCAN readings |
 | [Vehicle refresh](docs/vehicle-refresh.md) | Passive connection versus explicit vehicle action |
 | [Automatic refresh](docs/auto-refresh.md) | Gateway timer configuration and Charge limit |

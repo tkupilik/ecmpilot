@@ -79,7 +79,7 @@ class ConsumptionHistoryTest {
         assertEquals(points[10].balanceWh,smooth[10].balanceWh,0.0)
         assertEquals(10.0,ConsumptionMath.smoothed(points+ConsumptionPoint(121.0,10.0,1,0)).last().consumption,0.0)
     }
-    @Test fun smoothingWeightsDistanceClipsBoundaryAndRestartsAtSegment() {
+    @Test fun smoothingWeightsDistanceClipsBoundaryAndRestartsAtMissingDistance() {
         val points=listOf(ConsumptionPoint(102.0,10.0,1,0,2.0),
             ConsumptionPoint(110.0,30.0,1,0,8.0),ConsumptionPoint(112.0,20.0,1,0,2.0),
             ConsumptionPoint(120.0,-10.0,2,0,1.0))
@@ -87,6 +87,56 @@ class ConsumptionHistoryTest {
         assertEquals(26.0,smooth[1].consumption,0.00001)
         assertEquals(28.0,smooth[2].consumption,0.00001)
         assertEquals(-10.0,smooth[3].consumption,0.00001)
+    }
+    @Test fun aaPauseMarksTheBoundaryWithoutSplittingContiguousDistanceOrSmoothing() {
+        // Road capture: 60745.0 km before and after a 134-second AA interruption.
+        val points=List(10) {i -> ConsumptionPoint(60736.0+i,10.0,1,0)}+
+            ConsumptionPoint(60746.0,100.0,2,134000)
+        assertEquals(1,ConsumptionMath.runs(points).size)
+        assertEquals(listOf(60745.0),ConsumptionMath.pauses(points))
+        assertEquals(19.0,ConsumptionMath.smoothed(points).last().consumption,0.00001)
+        assertEquals(100.0,points.last().consumption,0.0)
+        assertFalse(ConsumptionMath.totals(points,50).partial)
+    }
+    @Test fun missingDistanceSplitsHistoryEvenWithinTheSameAaSession() {
+        val points=listOf(ConsumptionPoint(100.0,10.0,1,0),ConsumptionPoint(101.1,30.0,1,0))
+        assertEquals(2,ConsumptionMath.runs(points).size)
+        assertEquals(30.0,ConsumptionMath.smoothed(points).last().consumption,0.0)
+        assertTrue(ConsumptionMath.contiguous(points[0],points[1].copy(odometerKm=101.0)))
+    }
+    private fun timed(km: Double,seq: Long,received: Long,age: Long?=0): PilotState {
+        val s=state(km,seq,used=seq*10)
+        return s.copy(energy=s.energy!!.copy(stamp=Stamp(age,received)))
+    }
+    @Test fun averageSpeedUsesObservedTimeAndIncludesStopsWithinTheMeasuredKm() {
+        val r=ConsumptionRecorder();val b=EnergyBinner()
+        assertNull(r.accept(timed(100.0,2,100000,1000),0)) // observed 99000
+        val stopped=r.accept(timed(100.0,4,116000,2000),1)!! // 15 seconds
+        assertTrue(b.accept(stopped).isEmpty())
+        val moving=r.accept(timed(101.0,6,163000,4000),2)!! // 45 seconds
+        val p=b.accept(moving).single()
+        assertEquals(60000L,p.elapsedMs)
+        assertEquals(60.0,p.averageSpeedKmh!!,0.00001)
+        assertEquals(40.0,p.balanceWh,0.0)
+    }
+    @Test fun aaPauseDurationDoesNotBecomeDrivingTime() {
+        val r=ConsumptionRecorder();val b=EnergyBinner()
+        r.accept(timed(100.0,2,1000),0)
+        r.breakSequence()
+        assertNull(r.accept(timed(100.0,4,3_601_000),1))
+        val p=b.accept(r.accept(timed(101.0,6,3_661_000),2)!!).single()
+        assertEquals(60000L,p.elapsedMs)
+        assertEquals(60.0,p.averageSpeedKmh!!,0.0)
+    }
+    @Test fun unavailableTimingInvalidatesOnlySpeedAndLegacyBinsHaveNoInventedSpeed() {
+        val r=ConsumptionRecorder();val b=EnergyBinner()
+        r.accept(timed(100.0,2,1000),0)
+        val partial=r.accept(timed(100.5,4,2000,null),1)!!
+        assertTrue(b.accept(partial).isEmpty())
+        val p=b.accept(r.accept(timed(101.0,6,3000),2)!!).single()
+        assertEquals(40.0,p.balanceWh,0.0)
+        assertNull(p.elapsedMs);assertNull(p.averageSpeedKmh)
+        assertNull(ConsumptionPoint(101.0,20.0,1,0).averageSpeedKmh)
     }
     @Test fun rangeRequiresMeasuredDistanceAndIsIndependentOfPlotZoom() {
         val points=List(10) {i -> ConsumptionPoint(101.0+i,20.0,1,0,1.0,250.0,50.0,200.0)}

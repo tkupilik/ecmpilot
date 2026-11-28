@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import cz.ecmpilot.model.*
+import cz.ecmpilot.dashboard.HistoryDistances
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -17,7 +18,7 @@ class DashboardUiTest {
     private val app get() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as PilotApplication
     private lateinit var original: Settings
     private var originalPage = 0
-    private var originalDistance = 50
+    private var originalDistance = 200
     private var originalConsumption = 0
     private val demoSession = object : ExternalResource() {
         override fun before() {
@@ -66,7 +67,7 @@ class DashboardUiTest {
                 check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))
             }
         }
-        listOf(100,200).forEach { km -> ui.onNodeWithTag("dashboard-zoom-$km").performScrollTo().performClick().assertIsSelected() }
+        HistoryDistances.options.forEach { km -> ui.onNodeWithTag("dashboard-zoom-$km").performScrollTo().performClick().assertIsSelected() }
         ui.onNodeWithTag("dashboard-page-0").performScrollTo().performClick()
         ui.onNodeWithTag("dashboard-select-soc_pct").performScrollTo().assertIsOn()
         ui.onNodeWithText("Close").performScrollTo().performClick()

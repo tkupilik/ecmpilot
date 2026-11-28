@@ -29,7 +29,7 @@ class DashboardPainter {
 
     fun render(canvas: Canvas, area: Rect, snapshot: TelemetrySnapshot, textScale: Float,
         header: Boolean = true, page: Int = 0, smallTextScale: Float = 1f,
-        distanceKm: Int = 100, headerTabs: Boolean = true, minimumHeaderHeightPx: Float = 0f,consumptionView: Int=0,consumptionOffset: Float=0f) {
+        distanceKm: Int = HistoryDistances.defaultKm, headerTabs: Boolean = true, minimumHeaderHeightPx: Float = 0f,consumptionView: Int=0,consumptionOffset: Float=0f) {
         canvas.drawColor(background)
         hits = emptyList()
         if (area.width() < 80 || area.height() < 100) return
@@ -119,7 +119,7 @@ class DashboardPainter {
         }
         val buttonsTop=aside.bottom-48*scale
         rangeSummary(canvas,RectF(aside.left,aside.top,aside.right,buttonsTop-8*scale),snapshot.consumption,scale,numbers,small)
-        listOf(100,200).forEachIndexed { i,value ->
+        HistoryDistances.options.forEachIndexed { i,value ->
             val w=aside.width()/2
             val r=RectF(aside.left+i*w+2*scale,buttonsTop,aside.left+(i+1)*w-2*scale,aside.bottom)
             rounded(canvas,r,if(value==km)selected else panel,8*scale)
@@ -158,7 +158,7 @@ class DashboardPainter {
     }
 
     private fun rangeSummary(canvas: Canvas, aside: RectF, data: ConsumptionDisplay?, scale: Float, numbers: Float, small: Float) {
-        val s=minOf(scale,aside.height()/220f).coerceAtLeast(.05f)
+        val s=minOf(scale,aside.height()/265f).coerceAtLeast(.05f)
         val x=aside.left+5*s
         var y=aside.top+16*s
         val stale=data?.estimate?.stale != false
@@ -173,16 +173,26 @@ class DashboardPainter {
         text(canvas,"Remaining energy",x,y,11*s*small,muted,maxWidth=aside.width())
         y+=23*s
         text(canvas,data?.energy?.value?.let { number(it,2)+" kWh" } ?: "—",x,y,20*s,if(data?.energy?.stale!=false)muted else foreground,maxWidth=aside.width()-5*s)
+        y+=26*s
+        text(canvas,"Battery SOC",x,y,11*s*small,muted,maxWidth=aside.width())
+        y+=24*s
+        text(canvas,data?.soc?.value?.let {number(it,0)+" %"} ?: "—",x,y,19*s,if(data?.soc?.stale!=false)muted else foreground,maxWidth=aside.width()-5*s)
+        y+=26*s
+        text(canvas,"Last 5 min",x,y,11*s*small,muted,maxWidth=aside.width())
+        y+=24*s
+        text(canvas,data?.recentConsumption?.value?.let {number(it,1)+" kWh/100 km"} ?: "—",x,y,19*s,
+            if(data?.recentConsumption?.stale!=false)muted else foreground,maxWidth=aside.width()-5*s)
     }
 
     private fun chart(canvas: Canvas, area: RectF, points: List<ConsumptionPoint>, km: Int, scale: Float, small: Float, stale: Boolean) {
         text(canvas,"Consumption",area.left,area.top+15*scale,14*scale,foreground)
         text(canvas,"kWh/100 km",area.left,area.top+32*scale,11*scale*small,muted)
-        val plot=RectF(area.left+34*scale,area.top+44*scale,area.right-8*scale,area.bottom-29*scale)
-        if(plot.width()<=0 || plot.height()<=0)return
         val window=DistanceWindow.of(points,km)
         val origin=window.origin
         val start=window.start
+        val speeds=points.filter {it.odometerKm>=start && it.startKm<=window.end}.mapNotNull {it.averageSpeedKmh}
+        val plot=RectF(area.left+34*scale,area.top+44*scale,area.right-(if(speeds.isEmpty())8 else 40)*scale,area.bottom-29*scale)
+        if(plot.width()<=0 || plot.height()<=0)return
         val smoothed=ConsumptionMath.smoothed(points)
         // Include the left neighbour so a moving window has no artificial gap at its edge.
         val firstVisible=smoothed.indexOfFirst { it.odometerKm>=start }
@@ -191,6 +201,15 @@ class DashboardPainter {
         val minimum=minOf(0.0,floor((visible.minOfOrNull {it.consumption} ?: 0.0)/10)*10)
         fun x(distance: Double)=plot.left+((distance-start)/km*plot.width()).toFloat()
         fun y(consumption: Double)=plot.bottom-((consumption-minimum)/(maximum-minimum)*plot.height()).toFloat()
+        val maximumSpeed=maxOf(50.0,ceil((speeds.maxOrNull() ?: 0.0)/50)*50)
+        fun speedY(speed: Double)=plot.bottom-(speed/maximumSpeed*plot.height()).toFloat()
+        if(speeds.isNotEmpty()) {
+            text(canvas,"Average speed",area.right-113*scale,area.top+15*scale,11*scale*small,amber,maxWidth=113*scale)
+            text(canvas,"km/h",plot.right+5*scale,area.top+32*scale,10*scale*small,amber,maxWidth=35*scale)
+            listOf(0.0,maximumSpeed/2,maximumSpeed).forEach {v ->
+                text(canvas,number(v,0),plot.right+6*scale,speedY(v)+4*scale,10*scale*small,amber,maxWidth=34*scale)
+            }
+        }
         listOf(minimum,(maximum+minimum)/2,maximum).forEach { value ->
             line(canvas,plot.left,y(value),plot.right,y(value),grid,scale)
             text(canvas,number(value,0),plot.left-28*scale,y(value)+4*scale,11*scale,muted)
@@ -208,11 +227,15 @@ class DashboardPainter {
         val cyan=if(stale)muted else Color.rgb(92,224,226)
         val green=if(stale)muted else Color.rgb(157,239,191)
         val baseline=y(0.0)
-        visible.groupBy { it.segment }.values.forEach { part ->
+        val runs=ConsumptionMath.runs(visible)
+        runs.forEach { part ->
             val curve=Path()
+            // A stored value represents the whole interval, including its start.
+            // Only missing distance splits a curve; an AA pause is a marker.
+            curve.moveTo(x(part.first().startKm),y(part.first().consumption))
             part.forEachIndexed { i,p ->
                 val px=x(p.odometerKm);val py=y(p.consumption)
-                if(i==0)curve.moveTo(px,py) else {
+                if(i==0)curve.lineTo(px,py) else {
                     val old=part[i-1]
                     // Midpoint quadratics have continuous tangents and remain within
                     // adjacent values, avoiding both overshoot and per-sample ripples.
@@ -223,7 +246,7 @@ class DashboardPainter {
             part.last().let { curve.quadTo(x(it.odometerKm),y(it.consumption),x(it.odometerKm),y(it.consumption)) }
             val fill=Path(curve).apply {
                 lineTo(x(part.last().odometerKm),baseline)
-                lineTo(x(part.first().odometerKm),baseline);close()
+                lineTo(x(part.first().startKm),baseline);close()
             }
             paint.style=Paint.Style.FILL
             paint.shader=LinearGradient(0f,plot.top,0f,plot.bottom,
@@ -233,8 +256,35 @@ class DashboardPainter {
             paint.shader=LinearGradient(0f,plot.top,0f,plot.bottom,green,cyan,Shader.TileMode.CLAMP)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=2.5f*scale
             canvas.drawPath(curve,paint)
-            paint.shader=null;paint.style=Paint.Style.FILL;paint.color=green
-            part.first().takeIf { it.odometerKm>=start }?.let { canvas.drawCircle(x(it.odometerKm),y(it.consumption),3*scale,paint) }
+            paint.shader=null;paint.style=Paint.Style.FILL
+        }
+        if(speeds.isNotEmpty())runs.forEach {part ->
+            var speedCurve=Path()
+            var drawing=false
+            fun finish() {
+                if(drawing) {
+                    paint.style=Paint.Style.STROKE;paint.strokeWidth=1.75f*scale;paint.color=amber
+                    canvas.drawPath(speedCurve,paint)
+                }
+                speedCurve=Path();drawing=false
+            }
+            part.forEach {p ->
+                val speed=p.averageSpeedKmh
+                if(speed==null)finish() else {
+                    if(!drawing) {speedCurve.moveTo(x(p.startKm),speedY(speed));drawing=true}
+                    speedCurve.lineTo(x(p.odometerKm),speedY(speed))
+                }
+            }
+            finish()
+        }
+        paint.style=Paint.Style.STROKE;paint.strokeWidth=scale;paint.color=muted
+        paint.pathEffect=DashPathEffect(floatArrayOf(3*scale,4*scale),0f)
+        val pauses=ConsumptionMath.pauses(points).filter {it>=start && it<=window.end}
+        pauses.forEach {at -> canvas.drawLine(x(at),plot.top,x(at),plot.bottom,paint)}
+        paint.pathEffect=null;paint.style=Paint.Style.FILL
+        pauses.forEach {at ->
+            paint.color=muted;canvas.drawCircle(x(at),plot.top+3*scale,2.5f*scale,paint)
+            text(canvas,"Pause",x(at)+4*scale,plot.top+12*scale,9*scale*small,muted,maxWidth=40*scale)
         }
         canvas.restoreToCount(saved)
         if(points.isEmpty())center(canvas,"Waiting for driving data",plot.centerX(),plot.centerY(),13*scale,muted,plot.width())

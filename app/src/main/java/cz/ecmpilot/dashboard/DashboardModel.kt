@@ -13,7 +13,8 @@ data class MetricValue(val id: String, val title: String, val value: Double?, va
     val partial = false
 }
 data class ConsumptionDisplay(val points: List<ConsumptionPoint>, val estimate: ConsumptionEstimate,
-    val energy: MetricValue,val trip: EnergyTotals=EnergyTotals())
+    val energy: MetricValue,val trip: EnergyTotals=EnergyTotals(),
+    val soc: MetricValue?=null,val recentConsumption: MetricValue?=null)
 data class HvacDisplay(val readings: Map<String, MetricValue>, val mode: String? = null,
     val equipment: Map<String, String> = emptyMap())
 data class TelemetrySnapshot(val values: List<MetricValue>, val demo: Boolean = false, val status: String? = null,
@@ -56,7 +57,9 @@ object DashboardCatalog {
             !s.connected || stamp?.fresh(s.nowMs, 300_000) != true, text)
     }, s.settings.source == Source.DEMO, if (!s.connected) "Gateway offline" else if (s.gatewayAddress == "Bluetooth") "Gateway connected via Bluetooth" else "Gateway connected",
         ConsumptionDisplay(history, ConsumptionMath.estimate(history, s.obd["energy_remaining_kwh"], s.nowMs, s.connected),
-            obdMetric(s, "energy_remaining_kwh"),if(s.settings.source==Source.DEMO)DashboardHistoryStore.demoTrip else trip),
+            obdMetric(s, "energy_remaining_kwh"),if(s.settings.source==Source.DEMO)DashboardHistoryStore.demoTrip else trip,
+            readingMetric(s,"soc_pct","Battery SOC","%",0,s.vehicle?.reading("soc_pct")),
+            readingMetric(s,"consumption_history_1","Last 5 min","kWh/100 km",1,s.details?.history?.firstOrNull())),
         HvacDisplay(listOf("hvac_upstream_c", "airflow_gps", "evaporator_c", "evaporator_setpoint_c", "heater_outlet_c", "heater_setpoint_c")
             .associateWith { obdMetric(s, it) }))
 
@@ -66,4 +69,6 @@ object DashboardCatalog {
         return MetricValue("obd.$key", field.label, value?.value, field.unit, field.decimals,
             !s.connected || value?.stamp?.fresh(s.nowMs, 300_000) != true)
     }
+    private fun readingMetric(s: PilotState,id: String,title: String,unit: String,decimals: Int,reading: Reading?) =
+        MetricValue(id,title,reading?.value,unit,decimals,!s.connected || reading?.fresh(s.nowMs,300_000)!=true)
 }

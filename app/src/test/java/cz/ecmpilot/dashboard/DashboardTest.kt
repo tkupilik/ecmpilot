@@ -58,4 +58,26 @@ class DashboardTest {
         assertFalse("obd.coolant_c" in DashboardCatalog.byId)
         assertFalse("obd.short_loop_c" in DashboardCatalog.byId)
     }
+    @Test fun historyZoomDefaultsToTwoHundredAndMigratesOldSelections() {
+        assertEquals(listOf(200,500),HistoryDistances.options)
+        assertEquals(200,DisplaySettings(DashboardCatalog.defaults).distanceKm)
+        for(old in listOf(0,50,100))assertEquals(200,HistoryDistances.restore(old))
+        assertEquals(500,HistoryDistances.restore(500))
+        val points=List(600) {i -> ConsumptionPoint(1001.0+i,20.0,1,0)}
+        val w=DistanceWindow.of(points,500)
+        assertEquals(1100.0,w.start,0.0);assertEquals(1600.0,w.end,0.0)
+    }
+    @Test fun sidebarUsesInfoSocAndTheFirstVehicleHistorySlotWithIndependentAges() {
+        val fresh=Reading(18.3,Stamp(0,1000))
+        val s=state().copy(details=VehicleDetails(null,emptyMap(),listOf(fresh,Reading(40.0,Stamp(0,1000)))))
+        val data=DashboardCatalog.snapshot(s,emptyList()).consumption!!
+        assertEquals(57.0,data.soc!!.value!!,0.0)
+        assertEquals(18.3,data.recentConsumption!!.value!!,0.0)
+        assertFalse(data.soc.stale);assertFalse(data.recentConsumption.stale)
+        val old=s.copy(details=s.details!!.copy(history=listOf(fresh.copy(stamp=Stamp(400000,1000)))))
+        val stale=DashboardCatalog.snapshot(old,emptyList()).consumption!!
+        assertTrue(stale.recentConsumption!!.stale);assertFalse(stale.soc!!.stale)
+        val missing=DashboardCatalog.snapshot(state(),emptyList()).consumption!!
+        assertNull(missing.recentConsumption!!.value)
+    }
 }

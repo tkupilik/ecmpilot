@@ -133,7 +133,7 @@ private class DashboardView(context: Context) : View(context) {
         view.action={ settings.activate(it) };view.invalidate()
     },modifier=Modifier.fillMaxWidth().aspectRatio(1.75f).testTag("dashboard-preview"))
     if(page==1 && display.consumptionView!=0) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf(100,200).forEach { km -> FilterChip(display.distanceKm==km,{settings.distance(km)},
+        HistoryDistances.options.forEach { km -> FilterChip(display.distanceKm==km,{settings.distance(km)},
             label={Text("$km km")},modifier=Modifier.testTag("dashboard-zoom-$km")) }
     }
     Text("Number size",fontWeight=FontWeight.Medium)

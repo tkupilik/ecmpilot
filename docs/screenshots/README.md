@@ -1,10 +1,63 @@
 # eCMPilot screenshots
 
-The **current demo gallery was captured on 2026-11-11**, on a physical Samsung
-Galaxy A55 running eCMPilot 0.2.0. The earlier live session is dated separately
-below. Images are original lossless captures of the rendered app, without the
-phone's notification/status bar. They are not UI mockups; the capture manifest
-records the source, build hash and date for each session.
+The latest **live vehicle gallery was captured on 2026-11-28**, on a physical
+Samsung Galaxy A55 running eCMPilot Dev 0.3.0-dev. The phone connected to the
+installed gateway over Bluetooth. Original PNGs are copied without image edits;
+phone screens and dashboard-preview captures are identified separately below.
+Earlier demo and live sessions retain their own dates and provenance.
+
+## Live vehicle: 2026-11-28
+
+The capture used the real vehicle connection after the vehicle was woken.
+Only passive reads and screen navigation were performed: no charging,
+preconditioning, schedule, gateway-setting or vehicle-wake command was sent by
+the capture test. Dashboard selection was restored afterward; existing energy
+history was retained.
+
+Home reports **5% INFO SOC**, **-1.5 °C outside**, **88% 12 V SOC**, BSI Normal
+and an unlocked, unplugged vehicle. Subsequent HSCAN screens show **2.24 kWh**
+remaining, **43.39 kWh** total, **370.0 V**, and **15.0 °C** average battery
+temperature. Observations arrive independently; fields not yet received remain
+unavailable. These values describe the capture session, not the present vehicle.
+
+<table>
+<tr>
+<td align="center"><img src="live-2026-11-28-home.png" width="250" alt="Live Home connected through Bluetooth"><br>Home · Bluetooth</td>
+<td align="center"><img src="live-2026-11-28-obd-battery.png" width="250" alt="Live HSCAN battery energy, voltage and current"><br>HSCAN battery readings</td>
+<td align="center"><img src="live-2026-11-28-doors.png" width="250" alt="Live doors and locks status"><br>Doors &amp; locks</td>
+</tr>
+<tr>
+<td align="center"><img src="live-2026-11-28-charging.png" width="250" alt="Live charging dialog with unplugged state"><br>Charging</td>
+<td align="center"><img src="live-2026-11-28-preconditioning.png" width="250" alt="Live preconditioning dialog with reported settings"><br>Preconditioning</td>
+<td align="center"><img src="live-2026-11-28-trips.png" width="250" alt="Live vehicle trip and six consumption-history slots"><br>Vehicle trips &amp; history slots</td>
+</tr>
+</table>
+
+### Dashboard with real vehicle data
+
+The following are direct captures of the **phone's dashboard preview**, using
+live vehicle observations and previously recorded real driving history on that
+phone. They are not Android Auto host screenshots. The app's unchanged data
+contains about **23.9 km** of covered distance in this Dev installation; the
+remaining 200 km chart area stays empty. Earlier bins have no invented speed.
+The side panel shows an **11 km** calculated range from **20.1 kWh/100 km** over
+available coverage and **2.24 kWh** remaining; the vehicle's native range is
+unavailable in Home.
+
+![Live dashboard Overview](live-2026-11-28-dashboard-overview-canvas.png)
+
+![Live consumption History with stored driving data and current sidebar](live-2026-11-28-dashboard-history-canvas.png)
+
+![Live consumption Distance summary](live-2026-11-28-dashboard-distance-canvas.png)
+
+![Live HVAC preview with reported and unavailable fields](live-2026-11-28-dashboard-hvac-canvas.png)
+
+HVAC values are displayed as reported. This capture does not validate heater
+operation or the source's default-like heater reading. Unknown equipment states
+remain unavailable.
+
+For a fuller illustrative graph with speed and Pause markers, see the separate
+**[Android Auto chapter](../android-auto.md)**. Its image is explicitly demo data.
 
 ## Demo: functions and navigation
 
@@ -120,6 +173,6 @@ Live capture is a **separate opt-in** method. First configure/connect the app to
 adb -s DEVICE_SERIAL shell am instrument -w -r -e class 'cz.ecmpilot.GitHubScreenshotsTest#captureLiveVehicleGallery' -e captureLive true cz.ecmpilot.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-It requires an existing UDP connection and only opens Home, Preconditioning, Charging, Doors and Trips. Files are named `github-live-*.png`; copy them as `live-*.png`. Without the opt-in argument the live method is skipped. The app/firmware versions and hardware validation status must be recorded again for future galleries.
+It requires the configured Local gateway source (UDP or BLE transport) and opens Home, Preconditioning, Charging, Doors, Trips, HSCAN details and Dashboard. Dashboard tab/view selections are restored. Files are named `github-live-*.png`; the dated gallery uses `live-2026-11-28-*.png`. Additional `-canvas` images capture the actual dashboard-preview node. Without the opt-in argument the live method is skipped. The app/firmware versions and hardware validation status must be recorded again for future galleries.
 
 [Capture manifest and image hashes](capture-manifest.json). [Back to project](../../README.md).

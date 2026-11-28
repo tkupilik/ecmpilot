@@ -1,14 +1,18 @@
 package cz.ecmpilot.dashboard
 
 import cz.ecmpilot.model.*
+import kotlin.math.abs
 
 data class ConsumptionPoint(val odometerKm: Double, val consumption: Double,
     val segment: Long, val recordedAt: Long, val distanceKm: Double=1.0,
     val usedWh: Double=consumption*10*distanceKm, val recoveredWh: Double=0.0,
-    val balanceWh: Double=consumption*10*distanceKm)
+    val balanceWh: Double=consumption*10*distanceKm,val elapsedMs: Long?=null) {
+    val startKm get()=odometerKm-distanceKm
+    val averageSpeedKmh get()=elapsedMs?.takeIf { it>0 }?.let {distanceKm*3_600_000/it}
+}
 
 data class EnergyDelta(val fromKm: Double,val toKm: Double,val usedWh: Long,
-    val recoveredWh: Long,val balanceWh: Long,val segment: Long,val at: Long) {
+    val recoveredWh: Long,val balanceWh: Long,val segment: Long,val at: Long,val elapsedMs: Long?=null) {
     val distanceKm get()=(toKm-fromKm).coerceAtLeast(0.0)
 }
 data class EnergyTotals(val distanceKm: Double=0.0,val usedWh: Double=0.0,
@@ -24,9 +28,10 @@ data class EnergyTotals(val distanceKm: Double=0.0,val usedWh: Double=0.0,
 class ConsumptionRecorder {
     private var previous: EnergySample?=null
     private var boot: String?=null
+    private var previousObservedMs: Long?=null
     private var segment=0L
     var interrupted=false; private set
-    fun breakSequence() { previous=null; interrupted=true }
+    fun breakSequence() { previous=null; previousObservedMs=null; interrupted=true }
     fun accept(state: PilotState,wallTime: Long): EnergyDelta? {
         interrupted=false
         val s=state.energy
@@ -43,11 +48,15 @@ class ConsumptionRecorder {
         val same=boot==state.boot && old!=null && old.epoch==s.epoch && s.continuous==true &&
             s.sequence>old.sequence && km>=old.odometer!!.value!! &&
             used>=old.usedWh!! && recovered>=old.recoveredWh!!
-        previous=s;boot=state.boot
+        // Recover observation time from its original age, not the polling time.
+        // Invalid timing affects speed only; energy accumulation is unchanged.
+        val observedMs=s.stamp.ageMs?.let {s.stamp.receivedMs-it-s.stamp.roundTripMs}
+        val elapsed=previousObservedMs?.let {from -> observedMs?.minus(from)?.takeIf {it>0}}
+        previous=s;boot=state.boot;previousObservedMs=observedMs
         if(!same) { segment=maxOf(segment+1,wallTime);interrupted=true;return null }
         interrupted=false
         return EnergyDelta(old!!.odometer!!.value!!,km,used-old.usedWh!!,
-            recovered-old.recoveredWh!!,net-old.balanceWh!!,segment,wallTime)
+            recovered-old.recoveredWh!!,net-old.balanceWh!!,segment,wallTime,elapsed)
     }
 }
 
@@ -58,13 +67,14 @@ class EnergyBinner {
         val d=pending;pending=null
         return d?.takeIf { it.distanceKm>.049 }?.let {
             ConsumptionPoint(it.toKm,it.balanceWh/(10*it.distanceKm),it.segment,it.at,
-                it.distanceKm,it.usedWh.toDouble(),it.recoveredWh.toDouble(),it.balanceWh.toDouble())
+                it.distanceKm,it.usedWh.toDouble(),it.recoveredWh.toDouble(),it.balanceWh.toDouble(),it.elapsedMs)
         }
     }
     fun accept(d: EnergyDelta): List<ConsumptionPoint> = buildList {
         if(pending?.segment!=d.segment)flush()?.let(::add)
         pending=pending?.let { it.copy(toKm=d.toKm,usedWh=it.usedWh+d.usedWh,
-            recoveredWh=it.recoveredWh+d.recoveredWh,balanceWh=it.balanceWh+d.balanceWh,at=d.at) } ?: d
+            recoveredWh=it.recoveredWh+d.recoveredWh,balanceWh=it.balanceWh+d.balanceWh,at=d.at,
+            elapsedMs=it.elapsedMs?.let {a -> d.elapsedMs?.let {b -> a+b}}) } ?: d
         if(pending!!.distanceKm>=.999)flush()?.let(::add)
     }
 }
@@ -73,7 +83,7 @@ data class ConsumptionEstimate(val average: Double?,val rangeKm: Double?,val sta
 data class DistanceWindow(val origin: Double,val start: Double,val end: Double) {
     companion object {
         fun of(points: List<ConsumptionPoint>,km: Int): DistanceWindow {
-            require(km in listOf(50,100,200))
+            require(km in listOf(50,100)+HistoryDistances.options)
             val origin=points.minOfOrNull { it.odometerKm-it.distanceKm } ?: 0.0
             val last=points.lastOrNull()?.odometerKm ?: origin
             val start=maxOf(origin,last-km)
@@ -82,12 +92,25 @@ data class DistanceWindow(val origin: Double,val start: Double,val end: Double) 
     }
 }
 object ConsumptionMath {
+    // Tolerance covers Double subtraction only, far below the 0.1 km odometer step.
+    fun contiguous(a: ConsumptionPoint,b: ConsumptionPoint)=abs(a.odometerKm-b.startKm)<0.000001
+    /** AA sessions mark pauses; only missing distance splits the plotted curve. */
+    fun runs(points: List<ConsumptionPoint>): List<List<ConsumptionPoint>> {
+        val runs=mutableListOf<MutableList<ConsumptionPoint>>()
+        points.forEachIndexed {i,p ->
+            if(i==0 || !contiguous(points[i-1],p))runs.add(mutableListOf())
+            runs.last().add(p)
+        }
+        return runs
+    }
+    fun pauses(points: List<ConsumptionPoint>)=points.zipWithNext()
+        .filter {(a,b) -> a.segment!=b.segment}.map {(_,b) -> b.startKm}
     /** Trailing distance-weighted net consumption. Only the plotted series is smoothed. */
     fun smoothed(points: List<ConsumptionPoint>, windowKm: Double=10.0): List<ConsumptionPoint> {
         require(windowKm>0)
         var first=0
         return points.mapIndexed { index,p ->
-            if(index==0 || points[index-1].segment!=p.segment)first=index
+            if(index==0 || !contiguous(points[index-1],p))first=index
             val start=p.odometerKm-windowKm
             while(first<index && points[first].odometerKm<=start)first++
             var distance=0.0;var energy=0.0

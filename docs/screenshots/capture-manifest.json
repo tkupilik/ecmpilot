@@ -1,14 +1,37 @@
 {
-  "schema_version": 2,
-  "updated_date": "2026-11-11",
+  "schema_version": 3,
+  "updated_date": "2026-11-28",
   "timezone": "Europe/Prague",
   "device_model": "Samsung Galaxy A55 (SM-A556B)",
   "android_version": "16",
-  "app_version": "0.2.0",
-  "capture": "Compose root captureToImage on the physical phone; original lossless PNG bytes, renamed only",
+  "app_version": "0.3.0-dev",
+  "capture": "Original physical-phone Compose-root/preview-node PNGs and separately identified Android renderer demo; no image edits",
   "original_connection_settings_restored": true,
   "privacy": "System bars excluded; demo diagnostic tail contains demo connections only; no device serial saved",
   "sessions": [
+    {
+      "id": "live-2026-11-28",
+      "captured_date": "2026-11-28",
+      "source": "live",
+      "app_variant": "debug",
+      "package": "cz.ecmpilot.debug",
+      "app_version": "0.3.0-dev",
+      "app_apk_sha256": "e8a00e9ec319b911a444a9cceb491e647689dbf9f2f53144aec32a7891e882e8",
+      "test_apk_sha256": "134098e1f4952988f1b909b5a6e1d03d8cdd71b016b8923c310cdd225dcb0e36",
+      "ui_check": "GitHubScreenshotsTest#captureLiveVehicleGallery: OK (1 test)",
+      "connection": "Bluetooth to real gateway",
+      "capture": "Compose root and dashboard-preview node on physical Android phone",
+      "actions": "Passive reads and navigation only. Vehicle was woken separately before capture. No control/settings writes. Dashboard selection restored; stored history retained.",
+      "gateway_firmware_version": null
+    },
+    {
+      "id": "demo-dashboard-2026-11-28",
+      "captured_date": "2026-11-28",
+      "source": "demo",
+      "capture": "DashboardPainter rendered to an Android Bitmap on the physical phone by EnergyDashboardRenderTest#renderAllEnergyViewsAndHostSwipe",
+      "data": "Synthetic illustration of consumption, speed, missing distance and an AA pause; not a vehicle measurement or DHU host screenshot",
+      "actions": "Renderer only; no vehicle communication"
+    },
     {
       "id": "demo-2026-11-11",
       "captured_date": "2026-11-11",
@@ -262,6 +285,159 @@
       "height": 2116,
       "bytes": 114701,
       "sha256": "4cfe7c88656f3c2e605a9c27f4e89deca20564d1135ab64d42af25d69bf80ed3"
+    },
+    {
+      "file": "live-2026-11-28-home.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2340,
+      "bytes": 140215,
+      "sha256": "36eca79114552a69f129bcb126f4fa62db251c4ae79bed80c6591d0e403a9881"
+    },
+    {
+      "file": "live-2026-11-28-preconditioning.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 136970,
+      "sha256": "345aef96e80121d4ce311c2c5dafc9f87d6ec6290eaa089aa084a095f09d48ac"
+    },
+    {
+      "file": "live-2026-11-28-charging.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 109809,
+      "sha256": "ed0b593b6b633d3bcd7d6395de054708ba5ba2d9217ec8c12b98ba9467ef08c1"
+    },
+    {
+      "file": "live-2026-11-28-doors.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 397734,
+      "sha256": "9421a15cdd4d38f0c41a6b677a1e47912e82837dcd2dd3beaa8e8cdaa2a07e71"
+    },
+    {
+      "file": "live-2026-11-28-trips.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 116648,
+      "sha256": "b8ef32ae300082d33d6e16b9ce64f934a8062907b2786f7f98dc834c2cee891f"
+    },
+    {
+      "file": "live-2026-11-28-details.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 141432,
+      "sha256": "e950aa043e167b976cbfe22bab1407f164ea3ed0056fe090effab722e51a6a0a"
+    },
+    {
+      "file": "live-2026-11-28-obd-battery.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 141432,
+      "sha256": "e950aa043e167b976cbfe22bab1407f164ea3ed0056fe090effab722e51a6a0a"
+    },
+    {
+      "file": "live-2026-11-28-obd-cells.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 148203,
+      "sha256": "9029f452f052f23fcca741da9f47bfbaab55c2d7de84ca9d5dcf76c96f059213"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-overview.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 128478,
+      "sha256": "fe7897574899108383717b2d2694940f0fda8eca753ccb24a040d9419738924a"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-distance.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 132488,
+      "sha256": "e1c2ef43148b8bca64604188d13e66bbd4708c5e1ef1d2e20e3427f027bd175d"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-history.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 119556,
+      "sha256": "f7041b478bbdf415ec26a7fb1c66ce436d16458e08f6516a5e0d1e5afbd282f4"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-hvac.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 1080,
+      "height": 2116,
+      "bytes": 121331,
+      "sha256": "82d682ab3a18481d52a3acdf2714630d73699072c2ea92280296d18c7997fcfb"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-overview-canvas.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 944,
+      "height": 539,
+      "bytes": 55997,
+      "sha256": "135f2e975fa37d4918c470c8e0726b3eeaba9ca4325b2aaec7e92ee5dd6d7f6b"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-distance-canvas.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 944,
+      "height": 539,
+      "bytes": 67923,
+      "sha256": "8f120697b12ef2cf882041234493d6daf80eb6f652a1cb08e3af12178100595e"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-history-canvas.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 944,
+      "height": 539,
+      "bytes": 54219,
+      "sha256": "fadf51f7066f3cf6675fa6723246d769798a724ec883559ae579716d70d2f3e4"
+    },
+    {
+      "file": "live-2026-11-28-dashboard-hvac-canvas.png",
+      "source": "live",
+      "session_id": "live-2026-11-28",
+      "width": 944,
+      "height": 539,
+      "bytes": 55535,
+      "sha256": "f5e0c5b96e60e0e188fef063aa7cef191e659afe310be3b1d83590e0f545a828"
+    },
+    {
+      "file": "demo-aa-consumption-2026-11-28.png",
+      "source": "demo",
+      "session_id": "demo-dashboard-2026-11-28",
+      "width": 1000,
+      "height": 500,
+      "bytes": 77419,
+      "sha256": "36dc27b003a7435c40698716548a10f436ad7c891b2258f239cf03d905aee76d"
     }
   ]
 }

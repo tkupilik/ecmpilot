@@ -17,7 +17,7 @@ object ObdFields {
         ObdField("energy_total_kwh", "Total energy", "kWh", 2, "Traction battery", 0.0..66.0),
         ObdField("soc_pct", "OBD SOC", "%", 1, "Traction battery", 0.0..100.0),
         ObdField("voltage_v", "Voltage", "V", 1, "Traction battery", 0.0..500.0),
-        ObdField("current_a", "Current", "A", 1, "Traction battery", 0.0..204.7),
+        ObdField("current_a", "Current", "A", 1, "Traction battery", -409.6..409.2),
         ObdField("charge_remaining_min", "Charging time remaining", "min", 0, "Traction battery", 0.0..4093.0),
         ObdField("battery_min_c", "Minimum temperature", "°C", 1, "Traction battery", -40.0..210.0),
         ObdField("battery_average_c", "Average temperature", "°C", 1, "Traction battery", -40.0..210.0),

@@ -12,10 +12,11 @@ import java.io.OutputStream
 
 /** SQLite owns the archive; the GW owns counter extension and continuity. */
 class DashboardHistoryStore(context: Context,states: StateFlow<PilotState>) {
-    internal class Database(context: Context,name: String="dashboard-history.db"): SQLiteOpenHelper(context,name,null,3) {
+    internal class Database(context: Context,name: String="dashboard-history.db"): SQLiteOpenHelper(context,name,null,4) {
         override fun onCreate(db: SQLiteDatabase) {
             upgrade(db)
             db.execSQL("ALTER TABLE energy_samples ADD COLUMN meter_version INTEGER DEFAULT 1")
+            db.execSQL("ALTER TABLE energy_bins ADD COLUMN elapsed_ms INTEGER")
         }
         override fun onUpgrade(db: SQLiteDatabase,old: Int,new: Int) {
             upgrade(db)
@@ -26,6 +27,7 @@ class DashboardHistoryStore(context: Context,states: StateFlow<PilotState>) {
                 db.execSQL("UPDATE energy_bins SET used=balance,balance=balance-recovered")
                 db.execSQL("ALTER TABLE energy_samples ADD COLUMN meter_version INTEGER DEFAULT 1")
             }
+            if(old<4)db.execSQL("ALTER TABLE energy_bins ADD COLUMN elapsed_ms INTEGER")
         }
         private fun upgrade(db: SQLiteDatabase) {
             // The old instantaneous points table is deliberately preserved as legacy data.
@@ -109,12 +111,13 @@ class DashboardHistoryStore(context: Context,states: StateFlow<PilotState>) {
             put("source",key);put("km",p.odometerKm);put("distance",p.distanceKm)
             put("used",p.usedWh);put("recovered",p.recoveredWh);put("balance",p.balanceWh)
             put("segment",p.segment);put("recorded",p.recordedAt)
+            put("elapsed_ms",p.elapsedMs)
         })
         db.writableDatabase.execSQL("DELETE FROM energy_bins WHERE source=? AND id NOT IN (SELECT id FROM energy_bins WHERE source=? ORDER BY id DESC LIMIT 6000)",arrayOf(key,key))
         mutable.value=(mutable.value+p).takeLast(6000)
     }
-    private fun load(key: String): List<ConsumptionPoint> = db.readableDatabase.rawQuery("SELECT km,distance,used,recovered,balance,segment,recorded FROM (SELECT * FROM energy_bins WHERE source=? ORDER BY id DESC LIMIT 6000) ORDER BY id",arrayOf(key)).use { c ->
-        buildList { while(c.moveToNext())add(ConsumptionPoint(c.getDouble(0),c.getDouble(4)/(10*c.getDouble(1)),c.getLong(5),c.getLong(6),c.getDouble(1),c.getDouble(2),c.getDouble(3),c.getDouble(4))) }
+    private fun load(key: String): List<ConsumptionPoint> = db.readableDatabase.rawQuery("SELECT km,distance,used,recovered,balance,segment,recorded,elapsed_ms FROM (SELECT * FROM energy_bins WHERE source=? ORDER BY id DESC LIMIT 6000) ORDER BY id",arrayOf(key)).use { c ->
+        buildList { while(c.moveToNext())add(ConsumptionPoint(c.getDouble(0),c.getDouble(4)/(10*c.getDouble(1)),c.getLong(5),c.getLong(6),c.getDouble(1),c.getDouble(2),c.getDouble(3),c.getDouble(4),if(c.isNull(7))null else c.getLong(7))) }
     }
     private fun log(s: PilotState,key: String,e: EnergySample) {
         db.writableDatabase.insertOrThrow("energy_samples",null,ContentValues().apply {
@@ -141,7 +144,8 @@ class DashboardHistoryStore(context: Context,states: StateFlow<PilotState>) {
         val demoPoints=List(180) { i ->
             val used=210.0+35*kotlin.math.sin(i/13.0)
             val recovered=35.0+15*kotlin.math.sin(i/7.0)
-            ConsumptionPoint(42811.0+i,(used-recovered)/10,1,i*60_000L,1.0,used,recovered,used-recovered)
+            ConsumptionPoint(42811.0+i,(used-recovered)/10,if(i<90)1 else 2,i*60_000L,1.0,used,recovered,used-recovered,
+                (3_600_000/(70+25*kotlin.math.sin(i/18.0))).toLong())
         }
         val demoTrip=ConsumptionMath.totals(demoPoints.takeLast(42),50).copy(startedAt=System.currentTimeMillis()-58*60_000)
     }

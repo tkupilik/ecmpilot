@@ -141,6 +141,8 @@ class GitHubScreenshotsTest {
         val arguments = androidx.test.platform.app.InstrumentationRegistry.getArguments()
         org.junit.Assume.assumeTrue(arguments.getString("captureLive") == "true")
         assertEquals(Source.UDP, repository.state.value.settings.source)
+        val app = ui.activity.application as PilotApplication
+        val originalDisplay = app.dashboard.state.value
         try {
             ui.runOnUiThread { ui.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             ui.waitUntil(30000) { repository.state.value.connected && repository.state.value.vehicle != null && repository.state.value.details != null }
@@ -158,8 +160,39 @@ class GitHubScreenshotsTest {
             ui.homeMenu("menu-trips").performClick()
             screen("live-trips", Source.UDP)
             close()
+            ui.homeMenu("menu-details").performClick()
+            screen("live-details", Source.UDP)
+            ui.onNodeWithText("HSCAN / OBD").performScrollTo()
+            screen("live-obd-battery", Source.UDP)
+            ui.onNodeWithText("Minimum cell voltage").performScrollTo()
+            screen("live-obd-cells", Source.UDP)
+            close()
+            ui.homeMenu("menu-dashboard").performClick()
+            fun dashboard(name: String, page: Int, view: Int = originalDisplay.consumptionView) {
+                ui.runOnUiThread {
+                    app.dashboard.setPage(page)
+                    app.dashboard.consumptionView(view)
+                }
+                ui.onNodeWithTag("dashboard-preview").performScrollTo()
+                screen("live-dashboard-$name", Source.UDP)
+                // This is the actual AndroidView preview on the physical phone,
+                // using live/cached vehicle readings and its existing history.
+                val bitmap = ui.onNodeWithTag("dashboard-preview").captureToImage().asAndroidBitmap()
+                File(ui.activity.getExternalFilesDir(null), "github-live-dashboard-$name-canvas.png").outputStream().use {
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            }
+            dashboard("overview", 0)
+            dashboard("distance", 1, 1)
+            dashboard("history", 1, 2)
+            dashboard("hvac", 2)
+            close()
         } finally {
-            ui.runOnUiThread { ui.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            ui.runOnUiThread {
+                app.dashboard.setPage(originalDisplay.phonePage)
+                app.dashboard.consumptionView(originalDisplay.consumptionView)
+                ui.activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 }

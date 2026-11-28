@@ -4,6 +4,14 @@ Notable changes to eCMPilot will be documented here.
 
 ## [Unreleased]
 
+- Add a dedicated Android Auto chapter with the Consumption demo; move AA-specific features and host/installation guidance there. Refresh the physical-phone gallery with real vehicle/BLE/HSCAN captures from 2026-11-28 and retain separate live/demo provenance.
+
+- Prepare private Play Android Auto test build 13 with continuous consumption history across covered AA pauses, average-speed recording, 200/500 km windows and the Battery SOC / Last 5 min sidebar. Preserve the existing package, upload key and recorded history.
+- Join distance-contiguous consumption history across AA pauses and keep its 10 km smoothing continuous. Mark recording interruptions with dashed Pause lines; retain genuine gaps in distance coverage.
+- Record elapsed observation time per distance bin and plot average speed on a separate km/h axis. Preserve existing history through schema 4 migration; legacy bins retain unknown speed.
+- Use 200/500 km history windows with 200 km as the default. Add INFO battery SOC and the first vehicle consumption-history slot (Last 5 min) to the shared Consumption sidebar.
+- Accept the signed -409.6 to +409.2 A HSCAN current range matching the gateway's corrected 0.4 A/raw decoding.
+
 - Isolate invalid telemetry per signal across INFO CAN, OBD, history slots and energy totals. Preserve other data in the packet, replace invalid cached readings with unknown values and keep the previous usable energy baseline. Prepare private Play AA test bundle version code 12.
 
 - Fix signed Net energy parsing: a valid negative balance (observed as -2 Wh) previously rejected the whole response, caused reconnects and prevented HSCAN observations from loading. Prepare private Play AA test bundle version code 11. Other integer fields keep their unsigned validation.

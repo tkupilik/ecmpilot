@@ -1,8 +1,8 @@
-Improve gateway data handling:
-- Invalid readings now affect only the individual signal.
-- Valid INFO CAN/HSCAN data continue loading from the same response.
-- Missing OBD fields and malformed history/raw values show as unavailable.
-- Invalid energy samples retain the last usable recording baseline.
-- Accept negative net battery energy without reconnecting.
+Improve Consumption history:
+- Keep the graph continuous across stops when no distance is missing; mark recording pauses.
+- Add average speed for new recordings.
+- Use 200/500 km views, defaulting to 200 km.
+- Show battery SOC and the vehicle's latest consumption-history value in the sidebar.
+- Preserve existing history during upgrade.
 
-Includes animated Consumption swipes and colored Overview tiles.
+Accept the corrected signed HSCAN battery-current range. Includes all gateway-data handling fixes from build 12.

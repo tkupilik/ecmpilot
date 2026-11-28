@@ -41,6 +41,18 @@ class ObdProtocolTest {
         val reading=packet("obd",p).obd!!.readings.getValue("current_a")
         assertNull(reading.value); assertNull(reading.stamp.age(2000))
     }
+    @Test fun signedBatteryCurrentSurvivesBothTransportsStatusParsing() {
+        // BLE and UDP share this status parser. Negative charging readings
+        // must remain present without invalidating the other OBD observations.
+        for(value in listOf(-409.6,-111.2,-0.4,0.0,0.4,409.2)) {
+            val p=page(0)
+            p.getAsJsonObject("readings").getAsJsonObject("current_a").addProperty("value",value)
+            val status=packet("obd",p)
+            assertEquals(value,status.obd!!.readings.getValue("current_a").value!!,0.00001)
+            assertNotNull(status.obd!!.readings.getValue("voltage_v").value)
+            assertTrue(status.invalidSections.isEmpty())
+        }
+    }
     @Test fun incompletePageInvalidatesTheMissingSignalOnly() {
         val p=page(0);p.getAsJsonObject("readings").remove("current_a")
         val readings=packet("obd",p).obd!!.readings

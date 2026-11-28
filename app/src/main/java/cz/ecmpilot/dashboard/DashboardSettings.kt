@@ -6,8 +6,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class DisplaySettings(val pages: List<List<String>>, val textScale: Float = 1.05f,
-    val phonePage: Int = 0, val carPage: Int = 0, val smallTextScale: Float = 1.2f, val distanceKm: Int = 100,
+    val phonePage: Int = 0, val carPage: Int = 0, val smallTextScale: Float = 1.2f, val distanceKm: Int = HistoryDistances.defaultKm,
     val consumptionView: Int = 0)
+object HistoryDistances {
+    const val defaultKm=200
+    val options=listOf(200,500)
+    fun restore(km: Int)=km.takeIf {it in options} ?: defaultKm
+}
 object ConsumptionViews { val titles=listOf("Trip","Distance","History") }
 object DashboardTabs { val titles = listOf("Overview", "Consumption", "HVAC") }
 object DashboardPages {
@@ -42,7 +47,7 @@ class DashboardSettings(context: Context) {
         prefs.getFloat("text_scale", 1.05f).coerceIn(.85f,1.2f),
         carPage = if (migrated) prefs.getInt("car_page",0).coerceIn(0,2) else 0,
         smallTextScale = prefs.getFloat("small_scale",1.2f).coerceIn(.85f,1.5f),
-        distanceKm = prefs.getInt("distance_km",100).takeIf { it in listOf(100,200) } ?: 100,
+        distanceKm = HistoryDistances.restore(prefs.getInt("distance_km",HistoryDistances.defaultKm)),
         consumptionView=prefs.getInt("consumption_view",0).coerceIn(0,2)))
     init { if (!migrated) prefs.edit { putInt("layout_version",2);putString("page_0",overview[0].joinToString(","));putInt("car_page",0) } }
     val state = mutable.asStateFlow()
@@ -64,7 +69,7 @@ class DashboardSettings(context: Context) {
         else setPage(page,car)
     }
     fun distance(km: Int) {
-        if (km !in listOf(100,200)) return
+        if (km !in HistoryDistances.options) return
         mutable.value=mutable.value.copy(distanceKm=km)
         prefs.edit { putInt("distance_km",km) }
     }

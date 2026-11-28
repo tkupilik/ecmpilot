@@ -25,6 +25,14 @@ scan and adapter communication, and returns cached vehicle readings to the app.
 
 Disconnect other OBD applications before use. While the app or Android Auto is active, GW retains the adapter connection and repeats passive sampling. Otherwise, a vehicle refresh requests one round and releases ELM. The phone BLE link remains available. Opening the app sends no vehicle wake or UDS query. See [Dashboard and live sessions](dashboard.md).
 
+Current gateway firmware collects seven slow battery/thermal IDs together using
+ELM filter/mask `500/71C`. The complete round has six receive windows, including
+two independent energy-counter reads. Each requested ID completes on its first
+frame; unavailable values keep their previous age and do not extend the wait.
+This runs on GW and requires no phone-side filter setup. See the gateway's
+[acquisition layout](https://github.com/tkupilik/ecmpilot-gw/blob/master/docs/obd-sampling-plan.md).
+
+
 ## Supported adapters
 
 The current gateway supports the BLE ELM327 UART family with service **FFF0**,
@@ -46,7 +54,8 @@ cell measurements, SOH, insulation, coolant and component temperatures, heater
 and evaporator setpoints, airflow, compressor current and charging time.
 
 The readings were checked against vehicle observations on 2026-11-13. Current
-is an unsigned magnitude, and compressor current is not a measured heating-power value. OBD SOC
+uses a signed 11-bit HSCAN field at 0.4 A/raw, with charging negative;
+compressor current is not a validated measured heating-power value. OBD SOC
 is shown separately from the main INFO CAN SOC. Missing values show `-`; retained
 observations turn grey after five minutes, using their own original ages.
 Temperatures use one decimal place; cell voltages retain three. Home shows the
