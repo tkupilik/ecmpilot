@@ -147,6 +147,7 @@ data class PilotState(
     val elmPending: Boolean = false,
     val elmError: String? = null,
     val elmMessage: String? = null,
+    val obdWarning: String? = null,
     val obd: Map<String, Reading> = emptyMap(),
     val energy: EnergySample? = null,
 ) {

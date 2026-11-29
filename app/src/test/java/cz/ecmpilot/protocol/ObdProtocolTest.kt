@@ -115,6 +115,32 @@ class ObdProtocolTest {
         assertEquals(6, tracker.obd.size)
         assertEquals(5, tracker.elm!!.operation)
     }
+    @Test fun adapterFaultSurvivesRetriesAndIsIndependentOfReadings() {
+        val e = liveStatus().apply {
+            add("fault", JsonObject().apply {
+                addProperty("result",4); addProperty("error",263)
+                addProperty("stage","initialize"); addProperty("command","ATI")
+            })
+        }
+        val tracker = StatusTracker()
+        assertTrue(tracker.accept(packet("elm327",e)))
+        assertEquals(ObdFault(4,263,"initialize","ATI"),tracker.elm!!.fault)
+        assertTrue(tracker.accept(packet("obd",page(0),seq=2)))
+        assertNotNull(tracker.obd.getValue("voltage_v").value)
+        assertEquals("ATI", tracker.elm!!.fault!!.command)
+        e.add("fault",JsonNull.INSTANCE)
+        assertTrue(tracker.accept(packet("elm327",e,seq=3)))
+        assertNull(tracker.elm!!.fault)
+    }
+    @Test fun malformedOptionalFaultCannotInvalidateAdapterOrOtherSignals() {
+        for (fault in listOf(JsonObject().apply { addProperty("result","broken") },
+                JsonObject().apply { addProperty("result",3); addProperty("error",0); addProperty("stage","monitor"); addProperty("command","ATMA") })) {
+            val status=packet("elm327",liveStatus().apply { add("fault",fault) })
+            assertNotNull(status.elm)
+            assertNull(status.elm!!.fault)
+            assertTrue(status.invalidSections.isEmpty())
+        }
+    }
     @Test fun unknownElmOperationInvalidatesOnlyElmStatus() {
         val status=packet("elm327",liveStatus(operation=6))
         assertNull(status.elm);assertTrue("elm327" in status.invalidSections)

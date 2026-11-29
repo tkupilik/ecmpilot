@@ -1,8 +1,7 @@
-Improve Consumption history:
-- Keep the graph continuous across stops when no distance is missing; mark recording pauses.
-- Add average speed for new recordings.
-- Use 200/500 km views, defaulting to 200 km.
-- Show battery SOC and the vehicle's latest consumption-history value in the sidebar.
-- Preserve existing history during upgrade.
+Improve OBD adapter diagnostics:
+- Show adapter failures once per app session, with details in Gateway settings.
+- Keep vehicle controls available when the OBD adapter is unavailable.
+- Distinguish an unresponsive adapter from a quiet HSCAN bus.
 
-Accept the corrected signed HSCAN battery-current range. Includes all gateway-data handling fixes from build 12.
+Includes Android Auto Consumption history and all build 13 improvements.
+Update the gateway firmware separately for detailed adapter diagnostics and the charging-schedule correction.

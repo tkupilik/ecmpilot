@@ -4,6 +4,16 @@ Notable changes to eCMPilot will be documented here.
 
 ## [Unreleased]
 
+- Prepare private Play Android Auto test build 14 with one OBD adapter failure
+  notice per app session and persistent fault details in Gateway settings.
+  Preserve vehicle controls when the adapter is unavailable. Use the updated
+  GW firmware for detailed adapter diagnostics and the charging-schedule fix.
+
+- Show an OBD adapter failure popup once per app session, independently of
+  vehicle command feedback. Retain the current fault in Gateway settings, keep
+  other vehicle functions available and distinguish an unresponsive adapter from
+  a quiet HSCAN bus. Read the gateway's new optional fault diagnostics over UDP/BLE.
+
 - Add a dedicated Android Auto chapter with the Consumption demo; move AA-specific features and host/installation guidance there. Refresh the physical-phone gallery with real vehicle/BLE/HSCAN captures from 2026-11-28 and retain separate live/demo provenance.
 
 - Prepare private Play Android Auto test build 13 with continuous consumption history across covered AA pauses, average-speed recording, 200/500 km windows and the Battery SOC / Last 5 min sidebar. Preserve the existing package, upload key and recorded history.

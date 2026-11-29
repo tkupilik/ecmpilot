@@ -26,6 +26,8 @@ internal fun ObdAdapterContent(s: PilotState, onScan: () -> Unit, onSave: (ObdAd
         (s.settings.source != Source.UDP || s.connectionPermitted && s.info?.security == "lab-plain")
     Text("Saved adapter: ${status?.adapter?.address ?: "None"}", style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.testTag("obd-saved-adapter"))
+    status?.fault?.let { Text(it.message, style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("obd-adapter-fault")) }
     Text("The gateway reads live OBD data while this app or Android Auto is active. Supports compatible Bluetooth Low Energy adapters.",
         style = MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

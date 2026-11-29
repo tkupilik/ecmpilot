@@ -3,8 +3,24 @@ package cz.ecmpilot.model
 data class ObdAdapter(val address: String, val addressType: String, val rssi: Int? = null)
 data class ElmStatus(val revision: Long, val adapter: ObdAdapter?, val busy: Boolean,
     val generation: Long, val completed: Long, val operation: Int, val result: Int,
-    val adapters: List<ObdAdapter>) {
+    val adapters: List<ObdAdapter>, val fault: ObdFault? = null) {
     val scanning get() = busy && operation == 1
+}
+
+data class ObdFault(val result: Int, val error: Int, val stage: String, val command: String) {
+    val message: String get() {
+        val cause = when {
+            stage == "stack" -> "The gateway could not start the OBD Bluetooth connection."
+            stage == "connect" -> "The gateway could not connect to the OBD adapter. Check that it is powered on and not in use by another app."
+            result == 4 && stage in setOf("initialize", "filter", "stop") ->
+                "The OBD adapter is not responding. Try switching the adapter off and on."
+            result == 6 -> "The OBD adapter's Bluetooth profile is not supported."
+            result == 11 -> "The OBD adapter requires Bluetooth pairing that the gateway does not support."
+            result == 7 -> "The OBD adapter reported an error. Try switching the adapter off and on."
+            else -> "Communication with the OBD adapter was interrupted. Check the adapter and try switching it off and on."
+        }
+        return "$cause\n\nOBD readings may be unavailable or out of date. Other vehicle functions remain available."
+    }
 }
 data class ObdPage(val page: Int, val readings: Map<String, Reading>)
 data class ObdField(val key: String, val label: String, val unit: String, val decimals: Int,

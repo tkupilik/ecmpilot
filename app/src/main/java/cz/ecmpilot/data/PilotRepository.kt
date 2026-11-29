@@ -51,6 +51,7 @@ class PilotRepository(private val context: Context) {
     @Volatile private var lastReplyMs = 0L
 
     private val consumers = mutableSetOf<String>()
+    private val obdFaultNotices = ObdFaultNotices()
     fun setVisible(value: Boolean) = setConsumer("phone", value)
     @Synchronized fun setConsumer(name: String, active: Boolean) {
         if (active) consumers.add(name) else consumers.remove(name)
@@ -156,6 +157,7 @@ class PilotRepository(private val context: Context) {
         if (state.value.settings.source == Source.UDP) store.saveCommand(null)
         updateState { it.copy(command = null) }
     }
+    fun dismissObdWarning() { updateState { it.copy(obdWarning = null) } }
     fun diagnosticText(): String = "eCMPilot ${BuildConfig.VERSION_NAME}\nSource: ${state.value.settings.source}\nGateway: ${state.value.gatewayId ?: "unknown"}\n" + state.value.diagnostics.joinToString("\n")
 
     private fun start() {
@@ -278,11 +280,13 @@ class PilotRepository(private val context: Context) {
                 tracker.accept(response)
                 lastReplyMs = clock()
                 failures = 0
+                val obdWarning = response.elm?.let(obdFaultNotices::observe)
                 updateState { it.copy(connected = true, connecting = false, gatewayId = response.gw, boot = response.boot, gatewayAddress = gateway.addressLabel,
                     info = response.info ?: if ("info" in response.invalidSections || (previousBoot != null && previousBoot != response.boot)) null else it.info,
                     vehicle = tracker.snapshot, details = tracker.details, programs = tracker.programs, autoRefresh = tracker.autoRefresh, lowPower = tracker.lowPower, chargeSchedule = tracker.chargeSchedule, elm = tracker.elm, obd = tracker.obd, wifiAp = tracker.wifiAp, energy=tracker.energy,
                     elmError = if (previousBoot != null && previousBoot != response.boot) null else it.elmError,
-                    elmMessage = if (previousBoot != null && previousBoot != response.boot) null else it.elmMessage, error = null, nowMs = clock()) }
+                    elmMessage = if (previousBoot != null && previousBoot != response.boot) null else it.elmMessage,
+                    obdWarning = it.obdWarning ?: obdWarning, error = null, nowMs = clock()) }
                 val current = state.value.command
                 response.command?.takeIf { current?.ref != null && current.ref.boot == response.boot && current.ref.gatewayId == response.gw &&
                     (if (current.ref.correlation != null) it.correlation == current.ref.correlation else it.id == current.ref.id && it.correlation == null) &&

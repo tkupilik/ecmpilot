@@ -105,10 +105,10 @@ its settings and runtime permissions are separate.
 
 The **carTest** variant includes the private AA dashboard, retains Play package
 `cz.ecmpilot` and uses the existing upload key. Its first test bundle uses version
-code **4**, following public release code 3. The current bundle is code **13**,
+code **4**, following public release code 3. The current bundle is code **14**,
 version name **0.3.0-aa-test**, on the existing package and upload key.
 The detailed AA feature description, controls and demo image are in the separate
-[Android Auto chapter](android-auto.md). Build 13 includes the updated history,
+[Android Auto chapter](android-auto.md). Build 13 introduced the updated history,
 speed recording, 200/500 km windows and sidebar, with schema 4 preservation of
 existing data and the signed HSCAN current range.
 
@@ -116,9 +116,14 @@ New energy recording requires the matching corrected energy-meter GW firmware
 and a saved compatible BLE ELM327 adapter. The gateway's grouped HSCAN acquisition
 reduces receive windows without changing the phone protocol. Older gateway
 firmware retains its existing observations but may lack the energy meter.
-Build 13 includes the per-reading invalid-data isolation and signed Net handling
-from earlier test builds. It supersedes build 12 without changing the Play
+Build 14 includes the per-reading invalid-data isolation and signed Net handling
+from earlier test builds. It supersedes build 13 without changing the Play
 package or signing identity.
+
+Build 14 adds one OBD adapter failure notice per app session and retained
+adapter fault details in Gateway settings. Vehicle control remains available
+without OBD. Detailed adapter diagnostics require the matching updated gateway
+firmware; the charging-schedule correction is a separate GW firmware update.
 
 Build it with:
 

@@ -222,7 +222,15 @@ object Protocol {
                     if (address.isBlank()) null else adapter(address,e.string("address_type")), requireNotNull(e.bool("busy")),
                     e.long("generation").also { require(it in 0..Int.MAX_VALUE.toLong()) },
                     e.long("completed").also { require(it in 0..Int.MAX_VALUE.toLong()) },
-                    e.long("operation").also { require(it in 0..5) { "Unsupported ELM operation: $it" } }.toInt(), e.long("result").also { require(it in 0..12) }.toInt(), found)
+                    e.long("operation").also { require(it in 0..5) { "Unsupported ELM operation: $it" } }.toInt(), e.long("result").also { require(it in 0..12) }.toInt(), found,
+                    observation {
+                        e.obj("fault")?.let { f ->
+                            ObdFault(f.long("result").also { require(it in 4..12 && it != 8L) }.toInt(),
+                                f.signedLong("error").also { require(it in Int.MIN_VALUE..Int.MAX_VALUE) }.toInt(),
+                                f.string("stage").also { require(it in setOf("unknown", "stack", "connect", "service", "characteristics", "descriptors", "subscribe", "initialize", "filter", "monitor", "stop", "uds")) },
+                                f.string("command").also { require(it.length <= 20 && it.all { c -> c in ' '..'~' }) })
+                        }
+                    })
             }
             val obd = section("obd") { o ->
                 require(o.long("pages") == ObdFields.PAGES.toLong())

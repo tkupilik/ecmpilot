@@ -10,6 +10,22 @@ The selection is shared with the gateway web editor and survives a reboot.
 
 ## Implemented connection
 
+If the gateway cannot connect to the saved adapter, or the adapter stops
+responding to its commands, the phone shows **OBD adapter unavailable** once
+per app session. Closing the popup allows normal use; refresh, charging and
+preconditioning controls remain available. Repeated automatic reconnect attempts
+do not reopen it. The current fault is also shown under **Gateway → OBD adapter**
+and disappears when automatic adapter initialization succeeds.
+
+An adapter that no longer answers may need to be switched off and on. An awake
+INFO bus does not guarantee HSCAN traffic: a quiet HSCAN bus alone does not trigger
+this warning. Previous OBD values retain their original observation ages.
+
+The gateway log and its web diagnostic details include the failed stage and AT
+command to distinguish Bluetooth connection failure from an unresponsive adapter.
+This requires updated gateway firmware; older firmware can still provide readings
+without the new fault details.
+
 ```mermaid
 flowchart LR
     App["eCMPilot Android"] <-->|"Bluetooth - fallback"| GW["Gateway · varstore / services"]

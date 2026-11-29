@@ -59,9 +59,9 @@ android {
     }
 }
 // Keep the existing Play package/signing lineage. This private AA test upload
-// follows earlier AA builds (through version code 12), without retagging them.
+// follows earlier AA builds (through version code 13), without retagging them.
 androidComponents.onVariants(androidComponents.selector().withBuildType("carTest")) { variant ->
-    variant.outputs.forEach { it.versionCode.set(13) }
+    variant.outputs.forEach { it.versionCode.set(14) }
 }
 tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "signReleaseBundle", "bundleRelease", "assembleRelease",
     "packageCarTest", "packageCarTestBundle", "signCarTestBundle", "bundleCarTest", "assembleCarTest") }.configureEach {

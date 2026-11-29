@@ -101,6 +101,16 @@ fun PilotApp(repository: PilotRepository, onRequestPermission: () -> Unit) {
                 text = { Text(command.message) },
                 confirmButton = { TextButton(onClick = repository::dismissResult, modifier = Modifier.testTag("vehicle-action-error-close")) { Text("Close") } })
         }
+        if (state.command?.hasError != true) {
+            state.obdWarning?.let { message ->
+                AlertDialog(onDismissRequest = repository::dismissObdWarning,
+                    modifier = Modifier.testTag("obd-adapter-warning"),
+                    title = { Text("OBD adapter unavailable") },
+                    text = { Text(message) },
+                    confirmButton = { TextButton(onClick = repository::dismissObdWarning,
+                        modifier = Modifier.testTag("obd-adapter-warning-close")) { Text("Close") } })
+            }
+        }
     }
 }
 
